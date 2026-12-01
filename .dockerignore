@@ -1,0 +1,15 @@
+# Send only the files needed to build and run the app.
+**
+!.python-version
+!pyproject.toml
+!uv.lock
+!app/
+!app/**
+
+# Keep these out even if they appear inside app/.
+**/.env
+**/.env.*
+**/.venv
+**/.git
+**/__pycache__
+**/*.py[cod]

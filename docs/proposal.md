@@ -102,6 +102,10 @@ If a request has no usable location, the app will pause the new search and ask f
 
 - Real up to date data
 
+## Deployment
+
+The Docker image uses the project's Python version and installs runtime dependencies from `uv.lock` before copying the application code. FastAPI listens on `0.0.0.0` using `PORT`, which defaults to `8080`. The container receives the LLM gateway and token through its runtime environment.
+
 ## Open questions
 
 Initial testing will use `gpt-oss-120b`. It remains to be determined whether one model is enough for all tasks or different models would work better for specific tasks. I also need to decide whether the interface needs changes.
