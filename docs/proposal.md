@@ -54,6 +54,10 @@ To simplify data collection, I plan to use the[ ](https://www.kaggle.com/dataset
 
 The main limitation is that the dataset does not include property links or photos.
 
+The raw dataset and generated CSVs are kept locally under `data/`. The
+[data preparation notebook](../data/rental_data.ipynb) links to the source and
+documents how to prepare the listings.
+
 ## Up to three core features
 
 1. Plain-English search: extract location, bedrooms, budget, pet needs, and supported amenities. Ask a short follow-up question when essential information is missing

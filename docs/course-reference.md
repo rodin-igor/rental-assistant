@@ -61,14 +61,13 @@ Its adapter calls the agent with a fresh `RunState` for each case. The
 `dataset.evaluate_sync(...)` call labels the run, repeats each case three
 times, and serializes calls because the agent shares a connection across runs.
 
-For the rental app, use the rubric in
-`docs/12.0-Final-Project-Requirements.pdf`. Start with
+For the rental app, use the course rubric. Start with
 proposal cases that still fit and add cases for a versioned set of at least
 15. Score structured output directly, such as expected changed filters and
 whether clarification is required. Add an LLM judge rubric and compare its
 decisions with human judgments. Run the same cases before and after changing
 one factor. The results and screenshots or charts belong in
-`docs/EVALUATIONS.md`.
+`docs/EVALUATIONS.md`. [Final Project Requirements](12.0-Final-Project-Requirements.pdf)
 
 Keep these live runs separate from pytest. The workshop's `FunctionModel`
 tests illustrate how to exercise tool wiring using a simulated model.
