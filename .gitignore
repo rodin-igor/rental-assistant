@@ -9,6 +9,9 @@ wheels/
 # Virtual environments
 .venv
 
+# Keep the raw rental data and generated CSVs local.
+/data/**/*.csv
+
 # Enviroment file
 .env
 
