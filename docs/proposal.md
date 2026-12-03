@@ -104,7 +104,7 @@ If a request has no usable location, the app will pause the new search and ask f
 
 ## Deployment
 
-The Docker image uses the project's Python version and installs runtime dependencies from `uv.lock` before copying the application code. FastAPI listens on `0.0.0.0` using `PORT`, which defaults to `8080`. The container receives the LLM gateway and token through its runtime environment.
+The Dockerfile supports the legacy Docker builder used by the Cloud Build trigger. A build stage uses the project's Python version and pinned `uv` to install runtime dependencies from `uv.lock`. The runtime image copies the resulting virtual environment and the application code. FastAPI listens on `0.0.0.0` using `PORT`, which defaults to `8080`. The container receives the LLM gateway and token through its runtime environment.
 
 ## Open questions
 
