@@ -57,6 +57,12 @@ fields. The listings come from a historical dataset.
 The app saves the conversation, filters, and current result page to Neon.
 A browser cookie restores them when you return from a listing or reopen the
 app in the same browser. Similar apartments is a planned feature.
+
+- **Clear chat** clears the conversation, unsent message, and pending
+  clarification. The applied filters and results stay on the page.
+- **Clear filters** clears the search, pending draft, and results. The previous
+  chat stays visible, and new messages start with fresh search context.
+  Both buttons save the updated workspace.
 [Project proposal](docs/proposal.md)
 
 ## Set up the database schema
