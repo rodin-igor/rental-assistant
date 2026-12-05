@@ -1,9 +1,12 @@
-"""Generate missing listing embeddings for one city through the course gateway."""
+"""Generate missing listing embeddings through the course gateway."""
 
 import argparse
 import math
 import os
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from itertools import batched
 
 import psycopg
 from dotenv import load_dotenv
@@ -29,10 +32,22 @@ def vector_literal(vector: list[float]) -> str:
         raise ValueError("The gateway returned an empty or wrong-sized embedding.")
     if not all(math.isfinite(value) for value in vector):
         raise ValueError("The gateway returned an embedding with nonfinite values.")
-    return "[" + ",".join(map(str, vector)) + "]"
+    return "[" + ",".join(format(value, ".9g") for value in vector) + "]"
 
 
-def embed_city(database_url: str, city: str, state: str) -> None:
+def _embed_batch(
+    client: OpenAI, batch: tuple[tuple[str, str], ...]
+) -> tuple[list[str], list[str]]:
+    response = client.embeddings.create(model=EMBEDDING_MODEL, input=[text for _, text in batch])
+    ordered = sorted(response.data, key=lambda item: item.index)
+    if [item.index for item in ordered] != list(range(len(batch))):
+        raise ValueError("The gateway returned an unexpected set of embedding indexes.")
+    return [listing_id for listing_id, _ in batch], [vector_literal(item.embedding) for item in ordered]
+
+
+def embed_listings(
+    database_url: str, city: str | None, state: str | None, *, batch_size: int, workers: int
+) -> None:
     with psycopg.connect(database_url, connect_timeout=10, autocommit=True) as connection:
         rows = connection.execute(
             """
@@ -42,9 +57,10 @@ def embed_city(database_url: str, city: str, state: str) -> None:
               ON stored.listing_id = listings.id
               AND stored.embedding_model = %(model)s
               AND vector_dims(stored.embedding) = %(dimensions)s
-            WHERE listings.state = %(state)s AND lower(listings.city) = lower(%(city)s)
+            WHERE (%(state)s::text IS NULL OR listings.state = %(state)s)
+              AND (%(city)s::text IS NULL OR lower(listings.city) = lower(%(city)s))
               AND stored.listing_id IS NULL
-            ORDER BY listings.id
+            ORDER BY listings.state, lower(listings.city), listings.id
             """,
             {
                 "city": city, "state": state, "model": EMBEDDING_MODEL,
@@ -56,55 +72,60 @@ def embed_city(database_url: str, city: str, state: str) -> None:
             for listing_id, description, amenities in rows
             if (text := embedding_text(description, amenities))
         ]
+        skipped = rows.rowcount - len(items)
+        scope = f"{city}, {state}" if city is not None else "All listings"
+        print(f"{scope}: {len(items)} need embeddings, {skipped} have no usable text.", flush=True)
         if not items:
-            print("No listings with embeddable text need vectors.")
             return
 
         gateway = os.getenv("LLM_API_GATEWAY", "").strip()
         token = os.getenv("LLM_API_TOKEN", "").strip()
         if not gateway or not token:
             raise ValueError("Set LLM_API_GATEWAY and LLM_API_TOKEN before generating vectors.")
-        print(f"{city}, {state}: generating {len(items)} embeddings.", flush=True)
-        with OpenAI(api_key=token, base_url=gateway, max_retries=0, timeout=45) as client:
-            for offset in range(0, len(items), BATCH_SIZE):
-                batch = items[offset:offset + BATCH_SIZE]
-                response = client.embeddings.create(
-                    model=EMBEDDING_MODEL, input=[text for _, text in batch],
-                    encoding_format="float",
-                )
-                ordered = sorted(response.data, key=lambda item: item.index)
-                if [item.index for item in ordered] != list(range(len(batch))):
-                    raise ValueError("The gateway returned an unexpected set of embedding indexes.")
-                values = [
-                    (listing_id, EMBEDDING_MODEL, vector_literal(item.embedding))
-                    for (listing_id, _), item in zip(batch, ordered, strict=True)
-                ]
-                with connection.transaction(), connection.cursor() as cursor:
-                    cursor.executemany(
+        with (
+            OpenAI(api_key=token, base_url=gateway, max_retries=2, timeout=60) as client,
+            ThreadPoolExecutor(max_workers=workers) as pool,
+        ):
+            generate = partial(_embed_batch, client)
+            processed = 0
+            for group in batched(batched(items, batch_size), workers):
+                for ids, vectors in pool.map(generate, group):
+                    connection.execute(
                         """
                         INSERT INTO public.listing_embeddings (listing_id, embedding_model, embedding)
-                        VALUES (%s, %s, %s::vector)
+                        SELECT id, %s, value::vector
+                        FROM unnest(%s::text[], %s::text[]) AS batch(id, value)
                         ON CONFLICT (listing_id) DO UPDATE
                         SET embedding_model = EXCLUDED.embedding_model, embedding = EXCLUDED.embedding
                         WHERE listing_embeddings.embedding_model <> EXCLUDED.embedding_model
                            OR vector_dims(listing_embeddings.embedding) <> vector_dims(EXCLUDED.embedding)
                         """,
-                        values,
+                        (EMBEDDING_MODEL, ids, vectors),
                     )
-                print(f"Processed {offset + len(batch)}/{len(items)}.", flush=True)
+                    processed += len(ids)
+                    print(f"Processed {processed}/{len(items)}.", flush=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--city", required=True)
-    parser.add_argument("--state", required=True)
+    parser.add_argument("--all", action="store_true", help="Generate missing vectors across all cities.")
+    parser.add_argument("--city")
+    parser.add_argument("--state")
+    parser.add_argument("--batch-size", type=int, default=BATCH_SIZE)
+    parser.add_argument("--workers", type=int, default=1)
     args = parser.parse_args()
+    if (args.all and (args.city or args.state)) or (not args.all and not (args.city and args.state)):
+        parser.error("Choose either --all or both --city and --state.")
+    if args.batch_size < 1 or args.workers < 1:
+        parser.error("--batch-size and --workers must be positive.")
     load_dotenv()
     database_url = os.getenv("DATABASE_URL", "").strip()
     if not database_url:
         parser.error("Set DATABASE_URL before generating listing embeddings.")
     try:
-        embed_city(database_url, args.city.strip(), normalize_state(args.state))
+        city = args.city.strip() if args.city else None
+        state = normalize_state(args.state) if args.state else None
+        embed_listings(database_url, city, state, batch_size=args.batch_size, workers=args.workers)
     except APIError as error:
         raise SystemExit(f"Embedding gateway failed ({type(error).__name__}).") from None
     except psycopg.Error as error:

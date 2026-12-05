@@ -4,7 +4,8 @@ from html import escape
 from urllib.parse import quote
 
 from app.agent import Listing, SearchFilters
-from app.listings import SIMILARITY_PLOT_LIMIT, SimilarityPoint, SimilarityResults
+from app.listings import SimilarityResults
+from app.similarity_plot import render_similarity_plots
 
 PET_POLICY = {True: "Allowed", False: "Not allowed", None: "Unknown"}
 
@@ -69,67 +70,6 @@ def recommendation_card(
     )
 
 
-def _plot_dot(point: SimilarityPoint, x: float, y: float, kind: str, label: str) -> str:
-    radius = 3 if kind == "candidate" else 6
-    title = f"{label}: ${point.monthly_rent:,.2f} per month, cosine similarity {point.score:.3f}"
-    return (
-        f'<circle class="plot-{kind}" cx="{x:.1f}" cy="{y:.1f}" r="{radius}">'
-        f"<title>{escape(title)}</title></circle>"
-    )
-
-
-def similarity_plot(selected: Listing, results: SimilarityResults) -> str:
-    anchor = SimilarityPoint(id=selected.id, monthly_rent=selected.monthly_rent, score=1)
-    points = [*results.points, anchor]
-    lowest_score = max(-1, min(point.score for point in points) - .02)
-    score_span = 1 - lowest_score
-    lowest_rent = max(0, min(point.monthly_rent for point in points) - 50)
-    rent_span = max(point.monthly_rent for point in points) + 50 - lowest_rent
-    recommendations = {match.id: match.title or "Recommended listing" for match in results.matches}
-    dots: dict[str, list[str]] = {"candidate": [], "recommendation": [], "selected": []}
-    for point in points:
-        x = 78 + 518 * (point.score - lowest_score) / score_span
-        y = 197 - 179 * (point.monthly_rent - lowest_rent) / rent_span
-        kind = "recommendation" if point.id in recommendations else "candidate"
-        if point.id == anchor.id:
-            kind = "selected"
-        label = (
-            (selected.title or "Selected listing")
-            if kind == "selected"
-            else recommendations.get(point.id, f"Listing {point.id}")
-        )
-        dots[kind].append(_plot_dot(point, x, y, kind, label))
-    ticks = "".join(
-        f'<path d="M78 {197 - 179 * fraction:.1f}H596"/>'
-        f'<text x="70" y="{201 - 179 * fraction:.1f}" text-anchor="end">'
-        f'${lowest_rent + rent_span * fraction:,.0f}</text>'
-        f'<text x="{78 + 518 * fraction:.1f}" y="217" text-anchor="middle">'
-        f'{lowest_score + score_span * fraction:.2f}</text>'
-        for fraction in (0, .25, .5, .75, 1)
-    )
-    marks = "".join(dot for group in dots.values() for dot in group)
-    return f"""<figure class="similarity-figure">
-      <svg viewBox="0 0 620 248" role="img" aria-labelledby="plot-title plot-description">
-        <title id="plot-title">Monthly rent and cosine similarity</title>
-        <desc id="plot-description">Rent increases upwards. Similarity to the selected
-          apartment increases to the right. The recommended listings are highlighted
-          and their scores are listed on the cards below.</desc>
-        <g class="plot-ticks">{ticks}</g>{marks}
-        <text transform="translate(14 108) rotate(-90)" text-anchor="middle">Monthly rent</text>
-        <text x="337" y="239" text-anchor="middle">Cosine similarity</text>
-      </svg>
-      <figcaption>
-        <ul class="plot-legend">
-          <li class="legend-selected">Selected listing</li>
-          <li class="legend-recommendation">Recommendations</li>
-          <li class="legend-candidate">Other listings with embeddings</li>
-        </ul>
-        <p>Up to {SIMILARITY_PLOT_LIMIT} closest listings in this city and state.
-          Cosine similarity is 1 minus cosine distance. Higher scores indicate closer matches.</p>
-      </figcaption>
-    </figure>"""
-
-
 def render_recommendations(
     selected: Listing, results: SimilarityResults | None, filters: SearchFilters | None
 ) -> str:
@@ -144,7 +84,7 @@ def render_recommendations(
     )
     return (
         "<p>Other listings in the same city and state, ranked by similarity "
-        f'in descriptions and amenities.</p>{similarity_plot(selected, results)}'
+        f'in descriptions and amenities.</p>{render_similarity_plots(selected, results)}'
         f'<ul class="listing-grid">{cards}</ul>'
     )
 
@@ -179,6 +119,7 @@ def render_listing(
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{title} | Rental Assistant</title>
   <link rel="stylesheet" href="/assets/search.css">
+  <script src="/assets/similarity-plots.js" defer></script>
 </head>
 <body class="listing-detail">
   <nav><a href="/">Rental search</a></nav>

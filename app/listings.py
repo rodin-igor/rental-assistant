@@ -13,7 +13,7 @@ from app.agent import Listing, PageInfo, PageSize, SearchFilters, SearchQuery
 
 EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
-SIMILAR_LIMIT = 5
+SIMILAR_LIMIT = 6
 SIMILARITY_PLOT_LIMIT = 600
 
 LISTING_FIELDS = """
@@ -45,6 +45,9 @@ class SimilarityPoint(BaseModel):
     id: str
     monthly_rent: float
     score: float
+    bedrooms: int | None = None
+    bathrooms: float | None = None
+    square_feet: int | None = None
 
 
 class SimilarityResults(BaseModel):
@@ -114,7 +117,8 @@ def similar_listings(selected: Listing) -> SimilarityResults:
             WHERE listing_id = %(id)s AND embedding_model = %(model)s
               AND vector_dims(embedding) = %(dimensions)s
         ), closest AS (
-            SELECT listing.id, listing.monthly_rent, candidate.embedding <=> anchor.embedding AS distance
+            SELECT listing.id, listing.monthly_rent, listing.bedrooms, listing.bathrooms,
+                   listing.square_feet, candidate.embedding <=> anchor.embedding AS distance
             FROM public.listings AS listing
             JOIN public.listing_embeddings AS candidate ON candidate.listing_id = listing.id
             CROSS JOIN anchor
@@ -128,7 +132,8 @@ def similar_listings(selected: Listing) -> SimilarityResults:
             SELECT *, row_number() OVER (ORDER BY distance, id) AS rank
             FROM closest
         )
-        SELECT ranked.id, ranked.monthly_rent, 1 - ranked.distance AS score,
+        SELECT ranked.id, ranked.monthly_rent, ranked.bedrooms, ranked.bathrooms,
+               ranked.square_feet, 1 - ranked.distance AS score,
                to_jsonb(listing) AS listing
         FROM ranked
         LEFT JOIN public.listings AS listing ON listing.id = ranked.id AND ranked.rank <= %(limit)s
