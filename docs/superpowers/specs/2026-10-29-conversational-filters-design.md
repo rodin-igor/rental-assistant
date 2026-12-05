@@ -19,10 +19,11 @@ editing. This change prepares filters; it does not retrieve rental listings.
 - Let renters choose between sending a message and applying direct filter edits,
   with the priority rules below.
 
-No listing retrieval, RAG, SQLite implementation, accounts, authentication, or
-working Liked list is included. The proposal's SQLite persistence remains part of
-the overall project; this intermediate change keeps state only in the browser
-tab and resets it on reload. Do not display fictional results as real matches.
+This intermediate change keeps state only in the browser tab and resets it on
+reload. Listing retrieval, RAG, persistent storage, accounts, authentication,
+and a working Liked list are outside its scope. The overall project's storage
+requirements are in [Saved records](../../proposal.md#saved-records). Do not
+display fictional results as real matches.
 
 ## Approaches considered
 

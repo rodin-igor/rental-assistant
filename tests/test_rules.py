@@ -27,15 +27,7 @@ def test_complete_location_rejects_missing_city_or_state(
     city = missing_value if missing_field == "city" else location["city"]
     state = missing_value if missing_field == "state" else location["state"]
 
-    assert rules.has_complete_location(
-        city=city, state=state, neighborhood="Downtown"
-    ) is False
-
-
-def test_neighborhood_alone_is_not_a_complete_location() -> None:
-    assert rules.has_complete_location(
-        city=None, state=None, neighborhood="Downtown"
-    ) is False
+    assert rules.has_complete_location(city=city, state=state) is False
 
 
 def test_merge_changes_preserves_untouched_fields_and_explicit_false() -> None:

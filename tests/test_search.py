@@ -27,7 +27,7 @@ def test_budget_follow_up_preserves_other_requirements(
     assert response.status_code == 200
     body = response.json()
     assert body["filters"] == {
-        "city": "Honolulu", "state": "HI", "neighborhood": None, "bedrooms": 2,
+        "city": "Honolulu", "state": "HI", "bedrooms": 2,
         "max_monthly_rent": 2200, "dogs_allowed": True,
         "cats_allowed": None, "amenities": ["parking"],
     }
@@ -49,12 +49,21 @@ def test_explicit_budget_removal_is_applied(client: TestClient, test_model: Test
     assert response.json()["filters"]["max_monthly_rent"] is None
 
 
+def test_manual_filters_reject_unsupported_neighborhood(client: TestClient) -> None:
+    response = client.post(
+        "/filters/apply",
+        json={"filters": {"city": "Honolulu", "state": "HI", "neighborhood": "Downtown"}},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "filters", "neighborhood"]
+
+
 def test_neighborhood_request_keeps_draft_until_location_is_supplied(
     client: TestClient, test_model: TestModel
 ) -> None:
     test_model.custom_output_args = {
         "message": "I need a location.",
-        "changes": {"bedrooms": 2, "neighborhood": "Downtown", "dogs_allowed": True},
+        "changes": {"bedrooms": 2, "dogs_allowed": True},
     }
 
     first = client.post("/search", json={"message": "Two bedrooms in Downtown, dogs allowed."})
@@ -76,7 +85,7 @@ def test_neighborhood_request_keeps_draft_until_location_is_supplied(
     body = second.json()
     assert body["clarification_question"] is None
     assert body["filters"]["bedrooms"] == 2
-    assert body["filters"]["neighborhood"] == "Downtown"
+    assert "neighborhood" not in body["filters"]
     assert body["filters"]["dogs_allowed"] is True
 
 
@@ -124,7 +133,7 @@ def test_manual_apply_works_without_gateway_configuration_or_a_model(
     app.dependency_overrides.clear()
     monkeypatch.delenv("LLM_API_GATEWAY", raising=False)
     monkeypatch.delenv("LLM_API_TOKEN", raising=False)
-    filters = {"bedrooms": 2, "neighborhood": "Downtown"}
+    filters = {"bedrooms": 2}
     if complete:
         filters.update(city="Honolulu", state="HI")
 

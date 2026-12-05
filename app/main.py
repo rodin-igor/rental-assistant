@@ -72,7 +72,6 @@ PAGE = r"""<!doctype html>
           <fieldset id="filter-fields">
             <label for="city">City</label><input id="city" name="city">
             <label for="state">State</label><input id="state" name="state">
-            <label for="neighborhood">Neighborhood</label><input id="neighborhood" name="neighborhood">
             <label for="bedrooms">Bedrooms</label>
             <input id="bedrooms" name="bedrooms" type="number" step="1">
             <label for="max_monthly_rent">Maximum monthly rent ($)</label>
@@ -120,12 +119,12 @@ PAGE = r"""<!doctype html>
   </div>
   <script>
     const field = (id) => document.getElementById(id);
-    const textFields = ['city', 'state', 'neighborhood'];
+    const textFields = ['city', 'state'];
     const numberFields = ['bedrooms', 'max_monthly_rent'];
     const petFields = ['dogs_allowed', 'cats_allowed'];
     const state = {
       appliedFilters: {
-        city: null, state: null, neighborhood: null, bedrooms: null,
+        city: null, state: null, bedrooms: null,
         max_monthly_rent: null, dogs_allowed: null, cats_allowed: null, amenities: [],
       },
       draftFilters: null,

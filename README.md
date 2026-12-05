@@ -47,9 +47,26 @@ without model credentials; chat requires the configured gateway.
 - Failed requests preserve the conversation, applied state, edits, and unsent
   message so you can retry. Both submission paths are disabled while waiting.
 
-This version prepares filters only. Listing retrieval, RAG, SQLite persistence,
-and working Liked listings are still future work. Conversation and filters live
-only in the current tab and reset on reload; there are no accounts or login.
+This version prepares filters in the current tab, and conversation and filters
+reset on reload. The proposal describes the planned Neon PostgreSQL storage,
+listing results, and detail pages. Similar apartments will use pgvector to rank
+listings from the selected apartment's city and state and show differences from
+the original filters. A browser cookie will let renters reopen saved work from
+the same browser without signing in. [Project proposal](docs/proposal.md)
+
+## Set up the database schema
+
+Set `DATABASE_URL` in `.env` or the process environment to a Neon connection
+string with privileges to create tables and enable pgvector. From the
+repository root, run:
+
+```sh
+uv run python -m scripts.migrate_database
+```
+
+The command applies pending migrations from `db/migrations/`. This creates the
+schema for listings, embeddings, and saved work. Loading the rental CSV is a
+separate step.
 
 ## Checks
 
@@ -70,7 +87,7 @@ contracts, not the live model's reasoning accuracy.
    clears, the filters are applied, and no model request is needed.
 2. Edit the budget to $2,300 and bedrooms to 9 without applying. Send "Lower my
    budget to $2,200." The returned filters should use $2,200 and keep 2 bedrooms.
-3. Clear city and state, set Downtown and 3 bedrooms, and Apply. The app asks for
+3. Clear city and state, set 3 bedrooms, and Apply. The app asks for
    city/state while preserving the prior complete state. Edit bedrooms to 9 but
    do not apply; send "Honolulu, HI." The completed draft should keep 3 bedrooms.
 4. Send a request that references an earlier message, such as "Use the budget I
