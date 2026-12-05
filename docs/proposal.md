@@ -83,7 +83,7 @@ The model's job is to translate a message into a small set of search fields and 
 
 ## Data use
 
-The LLM extracts the user's requirements, such as location, budget, bedrooms, and pet preferences. The application validates those values and uses parameterized SQL to retrieve listings that match the applied filters. A completed search shows up to 50 results ordered by monthly rent from lowest to highest.
+The LLM extracts the user's requirements, such as location, budget, bedrooms, and pet preferences. The application validates those values and uses parameterized SQL to retrieve listings that match the applied filters. Results are ordered by monthly rent from lowest to highest and paginated. The default page size is 10. Renters can select 10, 20, 50, or 100 per page. Browsing keeps the applied filters and uses SQL directly.
 
 For Similar apartments, a separate query uses the selected listing's city and state to find candidates and excludes the selected listing itself. Rent, bedroom count, size, pet policy, and other original search filters can differ. When the original filters are available, the page calls out departures such as rent above budget, a different bedroom count, or unknown dog permission. Opening a detail page uses stored listings and embeddings without a new model call.
 
@@ -94,14 +94,14 @@ Version one will use PostgreSQL on Neon to store listings and persist conversati
 The app uses an anonymous workspace. A persistent browser cookie holds a
 random workspace token and renews for 30 days whenever search state is saved.
 Neon stores the token hash, conversation, applied filters, any pending draft,
-and the listing IDs in result order. The app restores the latest saved search
+and the current page and its listing IDs in result order. The app restores the latest saved search
 when the renter returns from a detail page, reloads, or reopens the app in the
 same browser. Clearing the cookie or switching browsers starts a new workspace.
 This workflow requires no account or login.
 
 ## Searchable text
 
-The main search uses keyword matching in listing descriptions and amenities for requirements such as parking or a gym.
+The main search uses keyword matching in listing descriptions and amenities for requirements such as parking, a gym, or an ocean view. Keyword matches reflect the source text. For requests such as “near the ocean,” the assistant explains that distance filtering is unavailable and can suggest a coastal city and state for the renter to confirm.
 
 Similar apartments is the user-facing semantic feature. A separate data-loading step generates one embedding per listing from its description and amenities and stores it with pgvector in Neon. The recommendations query orders eligible listings by cosine distance from the selected listing's embedding. Any visualization of the embeddings will be based on a lower-dimensional projection, while the ranked recommendations will use the full vectors.
 

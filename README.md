@@ -50,13 +50,13 @@ request, then queries Neon with the resulting filters.
 - Failed requests preserve the conversation, applied state, edits, and unsent
   message so you can retry. Both submission paths are disabled while waiting.
 
-Both paths show up to 50 listings, cheapest first, for a complete search. Click
-a result to open its source description, amenities, price, pet policy, and
-other available fields. The listings come from a historical dataset.
-After a successful chat or Apply, the app saves the conversation, filters, and
-ordered results to Neon. A browser cookie restores them when you return from a
-listing or reopen the app in the same browser. Similar apartments is a planned
-feature.
+Both paths show listings cheapest first, with 10 per page by default. Choose
+10, 20, 50, or 100 and use **Previous** or **Next** to browse. Click a result
+to see its source description, amenities, price, pet policy, and other available
+fields. The listings come from a historical dataset.
+The app saves the conversation, filters, and current result page to Neon.
+A browser cookie restores them when you return from a listing or reopen the
+app in the same browser. Similar apartments is a planned feature.
 [Project proposal](docs/proposal.md)
 
 ## Set up the database schema

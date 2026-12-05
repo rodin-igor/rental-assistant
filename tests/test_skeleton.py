@@ -43,5 +43,7 @@ def test_search_returns_declared_top_level_fields(client: TestClient) -> None:
         "filters",
         "listings",
         "search_performed",
+        "filters_updated",
+        "page",
         "clarification_question",
     }

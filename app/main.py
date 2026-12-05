@@ -12,12 +12,13 @@ from app import listings, workspaces
 from app.agent import (
     AgentUnavailableError,
     ApplyRequest,
+    PageRequest,
     SearchRequest,
     SearchResponse,
     model_dependency,
 )
 from app.listing_page import render_listing
-from app.service import apply_filters, interpret_search
+from app.service import apply_filters, browse_page, interpret_search
 
 load_dotenv()
 
@@ -63,6 +64,8 @@ PAGE = r"""<!doctype html>
                           overflow-wrap: anywhere; }
     #listing-results a { font-weight: 700; color: #24476f; }
     #listing-results p { margin: .15rem 0 0; }
+    .pagination { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; }
+    .pagination select { width: auto; }
     @media (max-width: 42rem) { .layout { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -116,6 +119,18 @@ PAGE = r"""<!doctype html>
       <section aria-labelledby="results-heading">
         <h2 id="results-heading">Results</h2>
         <p id="results" role="status">Search for a city and state to see listings.</p>
+        <div class="pagination" aria-label="Result pages">
+          <label for="page-size">Listings per page
+            <select id="page-size">
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </label>
+          <button id="previous-page" type="button" disabled>Previous</button>
+          <button id="next-page" type="button" disabled>Next</button>
+        </div>
         <ul id="listing-results"></ul>
       </section>
     </main>
@@ -134,14 +149,17 @@ PAGE = r"""<!doctype html>
       clarificationQuestion: null,
       history: [],
       listingIds: null,
+      page: null,
       busy: false,
     };
 
     function setBusy(busy) {
       state.busy = busy;
-      for (const id of ['submit', 'apply-button', 'message', 'filter-fields']) {
+      for (const id of ['submit', 'apply-button', 'message', 'filter-fields', 'page-size']) {
         field(id).disabled = busy;
       }
+      field('previous-page').disabled = busy || !state.page || state.page.page === 1;
+      field('next-page').disabled = busy || !state.page?.has_next;
     }
 
     function requestStatus(text, error = false) {
@@ -172,6 +190,7 @@ PAGE = r"""<!doctype html>
     }
 
     function acceptCandidate(data) {
+      if (!data.filters_updated) return;
       const candidate = structuredClone(data.filters);
       state.clarificationQuestion = data.clarification_question;
       if (state.clarificationQuestion) {
@@ -183,13 +202,15 @@ PAGE = r"""<!doctype html>
         field('filter-status').textContent = 'Filters applied.';
       }
       showFilters(candidate);
-      if (data.search_performed) showListings(data.listings);
+      if (data.search_performed) showListings(data.listings, data.page);
     }
 
-    function showListings(listings) {
+    function showListings(listings, page) {
       state.listingIds = listings.map((listing) => listing.id);
+      state.page = page;
+      field('page-size').value = String(page.page_size);
       field('results').textContent = listings.length
-        ? `${listings.length} matching listings shown.`
+        ? `Page ${page.page} · ${listings.length} matching listings shown.`
         : 'No matching listings. Try changing your filters.';
       const cards = listings.map((listing) => {
         const card = document.createElement('li');
@@ -239,6 +260,7 @@ PAGE = r"""<!doctype html>
           clarification_question: state.clarificationQuestion,
           history: state.history,
           listing_ids: state.listingIds,
+          page: state.page,
         }),
       });
       if (!response.ok) throw new Error('Could not save search.');
@@ -270,7 +292,7 @@ PAGE = r"""<!doctype html>
         field('filter-status').textContent = state.clarificationQuestion
           ? 'Draft needs clarification: ' + state.clarificationQuestion
           : 'Saved filters restored.';
-        if (saved.listing_ids !== null) showListings(saved.listings);
+        if (saved.page !== null) showListings(saved.listings, saved.page);
       } catch {
         requestStatus('Your saved search could not be restored. Reload to try again.', true);
       } finally {
@@ -305,16 +327,17 @@ PAGE = r"""<!doctype html>
       try {
         const data = await post('/search', {
           message, filters: state.appliedFilters,
+          page_size: Number(field('page-size').value),
           draft_filters: state.draftFilters,
           clarification_question: state.clarificationQuestion,
           history: state.history,
         });
         acceptCandidate(data);
         recordEntry('user', message);
-        const reply = [data.message, data.clarification_question]
+        const reply = [data.message, data.filters_updated && data.clarification_question]
           .filter((text, index, all) => text && all.indexOf(text) === index).join('\n');
         recordEntry('assistant', reply);
-        recordSnapshot(data.filters);
+        if (data.filters_updated) recordSnapshot(data.filters);
         field('message').value = '';
         await saveCurrentSearch();
       } catch (error) {
@@ -331,7 +354,9 @@ PAGE = r"""<!doctype html>
       setBusy(true);
       requestStatus('Applying your filters...');
       try {
-        const data = await post('/filters/apply', {filters});
+        const data = await post('/filters/apply', {
+          filters, page_size: Number(field('page-size').value),
+        });
         acceptCandidate(data);
         recordSnapshot(data.filters);
         field('message').value = '';
@@ -356,6 +381,28 @@ PAGE = r"""<!doctype html>
     field('listing-results').addEventListener('click', (event) => {
       if (state.busy) event.preventDefault();
     });
+
+    async function changePage(page) {
+      if (state.busy || !state.page) return;
+      setBusy(true);
+      try {
+        const data = await post('/listings/page', {
+          filters: state.appliedFilters, page, page_size: Number(field('page-size').value),
+        });
+        if (!data.search_performed) throw new Error('Apply a complete location before browsing.');
+        showListings(data.listings, data.page);
+        await saveCurrentSearch();
+      } catch (error) {
+        field('page-size').value = String(state.page.page_size);
+        requestStatus(error.message || 'Unable to load this result page.', true);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    field('previous-page').addEventListener('click', () => changePage(state.page.page - 1));
+    field('next-page').addEventListener('click', () => changePage(state.page.page + 1));
+    field('page-size').addEventListener('change', () => changePage(1));
 
     restoreSavedSearch();
   </script>
@@ -391,6 +438,11 @@ def listing_detail(listing_id: str) -> str:
     if listing is None:
         raise HTTPException(status_code=404, detail="Listing not found.")
     return render_listing(listing)
+
+
+@app.post("/listings/page", response_model=SearchResponse)
+async def listing_page(request: PageRequest) -> SearchResponse:
+    return await browse_page(request)
 
 
 @app.get("/workspace")

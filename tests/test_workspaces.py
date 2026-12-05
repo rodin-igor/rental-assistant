@@ -36,6 +36,7 @@ def test_save_and_restore_uses_browser_cookie(
         "clarification_question": "Which state?",
         "history": [{"role": "user", "content": "Two bedrooms in Honolulu"}],
         "listing_ids": [],
+        "page": {"page": 2, "page_size": 20, "has_next": False},
     }
     write = client.put("/workspace", json=snapshot)
     assert write.status_code == 204
@@ -50,5 +51,6 @@ def test_save_and_restore_uses_browser_cookie(
     assert restored.json()["clarification_question"] == "Which state?"
     assert restored.json()["history"][0]["content"] == "Two bedrooms in Honolulu"
     assert restored.json()["listing_ids"] == []
+    assert restored.json()["page"] == snapshot["page"]
     client.cookies.clear()
     assert client.get("/workspace").json() is None

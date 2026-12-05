@@ -50,6 +50,21 @@ def test_explicit_budget_removal_is_applied(client: TestClient, test_model: Test
     assert response.json()["filters"]["max_monthly_rent"] is None
 
 
+def test_greeting_does_not_apply_filters_or_run_search(
+    client: TestClient, test_model: TestModel
+) -> None:
+    test_model.custom_output_args = {"message": "Hi! How can I help?", "changes": {}}
+    response = client.post("/search", json={
+        "message": "Hi",
+        "filters": {"city": "Austin", "state": "TX"},
+    })
+    assert response.status_code == 200
+    assert response.json()["message"] == "Hi! How can I help?"
+    assert response.json()["filters"]["city"] == "Austin"
+    assert response.json()["search_performed"] is False
+    assert response.json().get("filters_updated") is False
+
+
 def test_manual_filters_reject_unsupported_neighborhood(client: TestClient) -> None:
     response = client.post(
         "/filters/apply",

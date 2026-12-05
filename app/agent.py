@@ -21,6 +21,16 @@ from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.profiles.openai import OpenAIModelProfile
 from pydantic_ai.providers.openai import OpenAIProvider
 
+PageSize = Literal[10, 20, 50, 100]
+DEFAULT_PAGE_SIZE: PageSize = 10
+MAX_PAGE_SIZE = 100
+
+
+class PageInfo(BaseModel):
+    page: int = Field(ge=1, le=2_147_483_647)
+    page_size: PageSize
+    has_next: bool
+
 
 class SearchFilters(BaseModel):
     """Fields users will be able to review and edit."""
@@ -70,6 +80,7 @@ class SearchRequest(BaseModel):
     history: list[ConversationEntry] = Field(default_factory=list)
     draft_filters: SearchFilters | None = None
     clarification_question: str | None = None
+    page_size: PageSize = DEFAULT_PAGE_SIZE
 
 
 class ApplyRequest(BaseModel):
@@ -78,6 +89,13 @@ class ApplyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     filters: SearchFilters
+    page_size: PageSize = DEFAULT_PAGE_SIZE
+
+
+class PageRequest(ApplyRequest):
+    """Browse a result page using the already applied filters."""
+
+    page: int = Field(ge=1, le=2_147_483_647)
 
 
 class FilterInterpretation(BaseModel):
@@ -119,6 +137,8 @@ class SearchResponse(BaseModel):
     filters: SearchFilters
     listings: list[Listing] = Field(default_factory=list)
     search_performed: bool = False
+    filters_updated: bool = False
+    page: PageInfo | None = None
     clarification_question: str | None = None
 
 
@@ -130,7 +150,8 @@ INSTRUCTIONS = """You help renters express apartment search requirements.
 Return only changes requested by the latest rental message, an ordinary brief
 reply, and a clarification question if an explicitly stated requirement is
 ambiguous. Do not invent listings, run searches, give legal advice, or answer
-unrelated questions. For unrelated messages set relevant=false and changes={}.
+unrelated questions. For greetings and messages that do not change or clarify
+the search, reply briefly with relevant=false and changes={}.
 
 The latest explicitly labeled applied filters and any pending clarification
 draft describe the current state. Use the pending draft as the starting point
@@ -142,8 +163,19 @@ Omit fields the message does not change. Set a field to null only when the rente
 explicitly removes that requirement. Preserve false booleans and do not invent
 an unspecified budget or pet preference. Amenities changes contain the complete
 updated amenities list, preserving prior amenities unless explicitly removed.
+
+The app checks each amenity phrase in the listing amenities and description,
+so requests for listing features such as "ocean view", "balcony", or "in-unit
+laundry" can be represented as amenity keywords. Explain that those are text
+matches. Distance from the ocean, a landmark, or a campus is unavailable as
+a geographic filter. Offer a city and state or an explicitly labeled keyword
+alternative. When asked to choose a different coastal location, suggest a
+specific city and state and ask the renter to confirm it before changing the
+search. Do not claim which places have qualifying listings or estimate distances.
+
 Do not guess a missing city or state. Explain that search supports city and state
-when a renter asks for a neighborhood, and ask for either value that is missing.
+as location filters when a renter asks for a neighborhood, and ask for either
+value that is missing.
 Keep the current city and state when no new city or state is requested.
 If the city changes and no new state is provided or unambiguously established by
 the conversation, clear the old state and ask rather than carrying it to a new city.
