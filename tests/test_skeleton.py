@@ -28,6 +28,12 @@ def test_home_contains_search_form(client: TestClient) -> None:
     assert parser.has_search_form
 
 
+def test_home_offers_independent_reset_buttons(client: TestClient) -> None:
+    page = client.get("/").text
+    assert 'id="clear-chat" type="button">Clear chat' in page
+    assert 'id="clear-filters" type="button">Clear filters' in page
+
+
 def test_search_returns_declared_top_level_fields(client: TestClient) -> None:
     response = client.post(
         "/search",

@@ -47,6 +47,7 @@ PAGE = r"""<!doctype html>
     button { margin-top: .75rem; padding: .5rem 1rem; border-radius: .3rem;
              border: 1px solid #24476f; background: #24476f; color: white; cursor: pointer; }
     button:disabled { opacity: .6; cursor: wait; }
+    button.secondary { color: #24476f; background: white; }
     :focus-visible { outline: 3px solid #d59a32; outline-offset: 2px; }
     fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
     summary { cursor: pointer; font-weight: 700; }
@@ -98,6 +99,7 @@ PAGE = r"""<!doctype html>
             <label for="amenities">Amenities (comma-separated)</label>
             <input id="amenities" name="amenities">
             <button id="apply-button" type="submit">Apply filters</button>
+            <button class="secondary" id="clear-filters" type="button">Clear filters</button>
           </fieldset>
         </form>
       </details>
@@ -113,6 +115,7 @@ PAGE = r"""<!doctype html>
             placeholder="Two bedrooms in Honolulu, HI, up to $2,500, with dogs allowed"></textarea>
           <p class="hint">Press Ctrl+Enter to send. Chat uses your applied filters and conversation.</p>
           <button id="submit" type="submit">Send</button>
+          <button class="secondary" id="clear-chat" type="button">Clear chat</button>
         </form>
         <p id="request-status" role="status" aria-live="polite"></p>
       </section>
@@ -140,11 +143,13 @@ PAGE = r"""<!doctype html>
     const textFields = ['city', 'state'];
     const numberFields = ['bedrooms', 'max_monthly_rent'];
     const petFields = ['dogs_allowed', 'cats_allowed'];
+    const filtersCleared = 'Filters cleared.';
+    const emptyFilters = () => ({
+      city: null, state: null, bedrooms: null,
+      max_monthly_rent: null, dogs_allowed: null, cats_allowed: null, amenities: [],
+    });
     const state = {
-      appliedFilters: {
-        city: null, state: null, bedrooms: null,
-        max_monthly_rent: null, dogs_allowed: null, cats_allowed: null, amenities: [],
-      },
+      appliedFilters: emptyFilters(),
       draftFilters: null,
       clarificationQuestion: null,
       history: [],
@@ -155,7 +160,7 @@ PAGE = r"""<!doctype html>
 
     function setBusy(busy) {
       state.busy = busy;
-      for (const id of ['submit', 'apply-button', 'message', 'filter-fields', 'page-size']) {
+      for (const id of ['submit', 'clear-chat', 'apply-button', 'message', 'filter-fields', 'page-size']) {
         field(id).disabled = busy;
       }
       field('previous-page').disabled = busy || !state.page || state.page.page === 1;
@@ -266,12 +271,61 @@ PAGE = r"""<!doctype html>
       if (!response.ok) throw new Error('Could not save search.');
     }
 
-    async function saveCurrentSearch() {
+    async function saveCurrentSearch(message = '') {
       try {
         await rememberSearch();
-        requestStatus('');
+        requestStatus(message);
       } catch {
-        requestStatus('Your search is visible here, but could not be saved to this browser.', true);
+        requestStatus('Your changes could not be saved. They may be lost when you reload.', true);
+      }
+    }
+
+    function appliedFilterStatus() {
+      field('filter-status').textContent = state.page
+        ? 'Filters applied.'
+        : 'No filters applied yet.';
+    }
+
+    function clearChat() {
+      state.history = [];
+      field('conversation').replaceChildren();
+      field('message').value = '';
+      if (state.draftFilters !== null) {
+        state.draftFilters = null;
+        state.clarificationQuestion = null;
+        showFilters(state.appliedFilters);
+        appliedFilterStatus();
+      }
+    }
+
+    function clearFilters() {
+      state.appliedFilters = emptyFilters();
+      state.draftFilters = null;
+      state.clarificationQuestion = null;
+      state.listingIds = null;
+      state.page = null;
+      showFilters(state.appliedFilters);
+      appliedFilterStatus();
+      field('listing-results').replaceChildren();
+      field('results').textContent = 'Search for a city and state to see listings.';
+      recordEntry('application', filtersCleared, state.appliedFilters);
+    }
+
+    function activeHistory() {
+      const reset = state.history.findLastIndex(
+        (entry) => entry.role === 'application' && entry.content === filtersCleared,
+      );
+      return state.history.slice(reset + 1);
+    }
+
+    async function resetWorkspace(reset, message) {
+      if (state.busy) return;
+      setBusy(true);
+      try {
+        reset();
+        await saveCurrentSearch(message);
+      } finally {
+        setBusy(false);
       }
     }
 
@@ -289,10 +343,12 @@ PAGE = r"""<!doctype html>
           recordEntry(entry.role, entry.content, entry.filters ?? null);
         }
         showFilters(state.draftFilters ?? state.appliedFilters);
-        field('filter-status').textContent = state.clarificationQuestion
-          ? 'Draft needs clarification: ' + state.clarificationQuestion
-          : 'Saved filters restored.';
         if (saved.page !== null) showListings(saved.listings, saved.page);
+        if (state.clarificationQuestion) {
+          field('filter-status').textContent = 'Draft needs clarification: ' + state.clarificationQuestion;
+        } else {
+          appliedFilterStatus();
+        }
       } catch {
         requestStatus('Your saved search could not be restored. Reload to try again.', true);
       } finally {
@@ -330,7 +386,7 @@ PAGE = r"""<!doctype html>
           page_size: Number(field('page-size').value),
           draft_filters: state.draftFilters,
           clarification_question: state.clarificationQuestion,
-          history: state.history,
+          history: activeHistory(),
         });
         acceptCandidate(data);
         recordEntry('user', message);
@@ -403,6 +459,8 @@ PAGE = r"""<!doctype html>
     field('previous-page').addEventListener('click', () => changePage(state.page.page - 1));
     field('next-page').addEventListener('click', () => changePage(state.page.page + 1));
     field('page-size').addEventListener('change', () => changePage(1));
+    field('clear-chat').addEventListener('click', () => resetWorkspace(clearChat, 'Chat cleared.'));
+    field('clear-filters').addEventListener('click', () => resetWorkspace(clearFilters, filtersCleared));
 
     restoreSavedSearch();
   </script>

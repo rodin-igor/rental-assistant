@@ -109,6 +109,12 @@ Similar apartments is the user-facing semantic feature. A separate data-loading 
 
 Renters can send chat messages with the Send button or Ctrl+Enter.
 
+Clear chat resets the visible conversation, unsent message, and pending
+clarification while keeping applied filters and results. Clear filters resets
+the applied filters, pending draft, and results. Earlier chat stays visible
+after clearing filters, and new requests use only messages after the reset.
+Both actions save the updated state for the same browser.
+
 Users will review the model's interpretation through visible extracted filters. Direct filter edits take effect when the user clicks Apply filters; this uses the edited values without calling the model and discards any unsent chat message. Sending a chat message ignores unapplied manual filter edits and automatically applies relevant model-extracted changes using the conversation history and current applied filters. Messages with no relevant changes leave the filters unchanged. Searches can run automatically when the request is clear. Ambiguous users' requirements will need clarifications.
 
 ## One failure case
