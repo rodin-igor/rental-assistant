@@ -23,9 +23,9 @@ def test_changes_preserve_omission_and_explicit_removal() -> None:
 
 def test_agent_receives_history_snapshots_and_current_draft() -> None:
     request = agent.SearchRequest(
-        message="Use my original budget, but keep the new neighborhood.",
+        message="Use my original budget, but keep the two bedrooms.",
         filters=agent.SearchFilters(city="Honolulu", state="HI", max_monthly_rent=2200),
-        draft_filters=agent.SearchFilters(neighborhood="Downtown", bedrooms=2),
+        draft_filters=agent.SearchFilters(bedrooms=2),
         clarification_question="Which city and state?",
         history=[
             agent.ConversationEntry(role="user", content="My original budget is $2,700."),
@@ -66,7 +66,7 @@ def test_agent_receives_history_snapshots_and_current_draft() -> None:
     assert isinstance(current.content, str)
     context = json.loads(current.content)
     assert context["applied_filters"]["city"] == "Honolulu"
-    assert context["draft_filters"]["neighborhood"] == "Downtown"
+    assert context["draft_filters"]["bedrooms"] == 2
     assert context["clarification_question"] == "Which city and state?"
     assert context["message"] == request.message
 

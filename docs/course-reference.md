@@ -49,8 +49,10 @@ gateway variables are `LLM_API_GATEWAY` and `LLM_API_TOKEN`.
   `load()` hashes source text together with the model, embeds changed
   chunks, checks dimensions, and writes vectors in a batch. `search_db()`
   uses pgvector's `<=>` cosine distance to find similar stored vectors.
-  These are reference patterns if Rental Assistant uses vectors for
-  similarity, clustering, or retrieval. The semantic feature is still open.
+  Rental Assistant will use this pattern on the listing detail page.
+  Generate embeddings from listing descriptions and amenities in advance,
+  filter candidates to the selected listing's city and state in SQL, and
+  rank those candidates by cosine distance. [Project proposal](proposal.md#searchable-text)
 
 ## Run evaluations
 

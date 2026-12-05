@@ -3,10 +3,8 @@
 from typing import Any
 
 
-def has_complete_location(
-    city: str | None, state: str | None, neighborhood: str | None = None
-) -> bool:
-    """Require nonblank city and state, regardless of neighborhood.
+def has_complete_location(city: str | None, state: str | None) -> bool:
+    """Require nonblank city and state.
 
     This checks completeness only, without validating geographic names.
     """

@@ -21,14 +21,15 @@ For example, a user could write: “I want to find a 2-bedroom apartment in Down
 | 1 | I want a 2-bedroom apartment on Oahu Downtown. It must allow dogs. | Keep 2 bedrooms and dogs; if the model struggles to identify the location, the model asks for clarifications regarding it. |
 | 2 | Find a 2-bedroom apartment in Honolulu, HI, for at most $2,500 per month that allows dogs. | Extract the filters and return only qualifying test records. |
 | 3 | Keep everything else, but lower my budget to $2,200. | With ID 2 request as context, change only the maximum rent and rerun the result. |
-| 4 | Find a 2-bedroom apartment in Austin, Texas, with parking. | Use Austin, TX, 2 bedrooms, and parking. Leave an unspecified budget and pet filters empty. The model looks up for amenities (parking) in database columns where it could be mentioned (dedicated ”amenities” or in “description” columns) |
+| 4 | Find a 2-bedroom apartment in Austin, Texas, with parking. | Use Austin, TX, 2 bedrooms, and parking. Leave an unspecified budget and pet filters empty. The app checks the listing amenities and description for parking. |
 | 5 | Find a 2-bedroom apartment in Honolulu, HI, for at most $100 per month. | With no such record, show no matches and suggest the user to change the request. |
 | 6 | Find a cheap place near campus. | Ask which location and what budget. |
 | 7 | What is the capital of France? | Explain that this app searches rentals. Do not change the current search. |
+| 8 | After searching Austin, TX, for two bedrooms at or below $2,200, open a listing with a balcony and in-unit laundry. | Show the listing details and similar Austin apartments. A $2,350 one-bedroom can appear if its features are similar. Its card shows the price and bedroom differences from the original search. |
 
 ## Expected result and value
 
-The user should see a list of properties that meet the search criteria. The original prompt and extracted filter settings will stay visible. The user can give clarifications or change the filters directly, inspect a listing, and add it to a ‘Liked’ list.
+The user should see a list of properties that meet the search criteria. The original prompt and extracted filter settings will stay visible. The user can give clarifications or change the filters directly. Opening a result takes the user to a dedicated page with the full available listing details, the active filters as context, and similar apartments in the same city and state. The user can also save listings to a Liked list.
 
 ## Big-picture sketch
 
@@ -36,7 +37,9 @@ The user should see a list of properties that meet the search criteria. The orig
 
 - Editable filters (initially hidden sidebar): the user checks what the model understood and can apply changes directly.
 
-- Results: cards show the info about property
+- Result cards summarize each property and link to its detail page.
+
+- The detail page shows the source listing description and available fields, such as rent, size, amenities, and pet policy. A Similar apartments section lets the user compare alternatives and see where they differ from the active filters.
 
 - Liked: returns selected listings saved in persistent storage.
 
@@ -46,6 +49,8 @@ The user should see a list of properties that meet the search criteria. The orig
 
 The following diagram shows the path from a request to a result. If required information is missing, the app asks a follow-up question.
 
+From the results, a renter can open a listing detail page. The app uses the selected listing's city and state to find candidates and its stored embedding to rank similar apartments. The original search filters remain visible as context.
+
 ![Workflow or component sketch](proposal_assets/image2.jpg)
 
 ## Data source and access
@@ -53,6 +58,12 @@ The following diagram shows the path from a request to a result. If required inf
 To simplify data collection, I plan to use the[ ](https://www.kaggle.com/datasets/shashanks1202/apartment-rent-data/data)[Apartment Rent Data dataset on Kaggle](https://www.kaggle.com/datasets/shashanks1202/apartment-rent-data/data) instead of collecting live data from different rental platforms through APIs. This dataset contains information about 100,000 apartment rentals. Although it is intended for machine learning, I think it is useful sample data for this project because it includes essential attributes such as descriptions, prices, amenities, and locations. It also includes latitude and longitude, which could be used to show properties on a map if needed.
 
 The main limitation is that the dataset does not include property links or photos.
+
+The CSV has city and state fields. Version one uses those as the location
+filters. It omits neighborhood from the listing schema and search filters
+because the source has no dedicated neighborhood field. If the renter names a
+neighborhood, the app explains this limitation and asks for city and state when
+either is missing.
 
 The raw dataset and generated CSVs are kept locally under `data/`. The
 [data preparation notebook](../data/rental_data.ipynb) links to the source and
@@ -62,7 +73,7 @@ documents how to prepare the listings.
 
 1. Plain-English search: extract location, bedrooms, budget, pet needs, and supported amenities. Ask a short follow-up question when essential information is missing
 
-2. Editable search: show the extracted filters, allow direct changes, and return matching listings
+2. Editable search and listing comparison. Show the extracted filters, allow direct changes, and return matching listings. Let the renter open a result to inspect its details and compare similar apartments.
 
 3. Liked list: let users add, remove, and reopen selected listings
 
@@ -72,15 +83,25 @@ The model's job is to translate a message into a small set of search fields and 
 
 ## Data use
 
-The LLM will extract the user's requirements, such as location, budget, bedrooms, and pet preferences. The application will check these values and pass them to a search function that uses SQL queries to retrieve matching records. The model may call this function as a tool, but it will not write SQL directly.
+The LLM will extract the user's requirements, such as location, budget, bedrooms, and pet preferences. The application will validate those values and use parameterized SQL to retrieve listings that match the applied filters.
+
+For Similar apartments, a separate query uses the selected listing's city and state to find candidates and excludes the selected listing itself. Rent, bedroom count, size, pet policy, and other original search filters can differ. When the original filters are available, the page calls out departures such as rent above budget, a different bedroom count, or unknown dog permission. Opening a detail page uses stored listings and embeddings without a new model call.
 
 ## Saved records
 
-Version one will use SQLite through Python's built-in `sqlite3` module for persistent storage of conversations, search history, filters, results, and liked listing IDs. Saved data will remain available after the page is closed or reloaded. There will be no accounts, login, or authentication.
+Version one will use PostgreSQL on Neon to store listings and persist conversations, search history, filters, results, and liked listing IDs. Stored search results and likes will reference their listing records.
+
+The app will use an anonymous workspace. A persistent browser cookie will hold
+a random workspace token, and Neon will hold the saved work. The app uses the
+token to look up the workspace when the renter returns in the same browser,
+including after an app restart. Clearing the cookie or switching browsers
+starts a new workspace. This workflow requires no account or login.
 
 ## Searchable text
 
-For the first version, I will use keyword search to find relevant information in listing descriptions and amenities. For example, the app could search for “parking” or “gym” words in the description column. Later, I will explore whether searching by meaning helps find relevant listings.
+The main search uses keyword matching in listing descriptions and amenities for requirements such as parking or a gym.
+
+Similar apartments is the user-facing semantic feature. A separate data-loading step generates one embedding per listing from its description and amenities and stores it with pgvector in Neon. The recommendations query orders eligible listings by cosine distance from the selected listing's embedding. Any visualization of the embeddings will be based on a lower-dimensional projection, while the ranked recommendations will use the full vectors.
 
 ## Human review
 
@@ -108,7 +129,7 @@ If a request has no usable location, the app will pause the new search and ask f
 
 ## Deployment
 
-The Dockerfile supports the legacy Docker builder used by the Cloud Build trigger. A build stage uses the project's Python version and pinned `uv` to install runtime dependencies from `uv.lock`. The runtime image copies the resulting virtual environment and the application code. FastAPI listens on `0.0.0.0` using `PORT`, which defaults to `8080`. The container receives the LLM gateway and token through its runtime environment.
+The Dockerfile supports the legacy Docker builder used by the Cloud Build trigger. A build stage uses the project's Python version and pinned `uv` to install runtime dependencies from `uv.lock`. The runtime image copies the resulting virtual environment and the application code. FastAPI listens on `0.0.0.0` using `PORT`, which defaults to `8080`. The container receives the LLM gateway and token through its runtime environment. The Neon integration will also read `DATABASE_URL` from the runtime environment.
 
 ## Open questions
 
@@ -120,8 +141,9 @@ The main uncertainties are:
 
 - How accurately will it identify fields such as location, budget, bedrooms, and amenities? How will it handle missing or unclear information?
 
-- If I add RAG (possible feature: the model can answer user questions about rental regulations), can one chat correctly distinguish between a rental search, a general rental question, and a follow-up message? Can answers based on retrieved documents stay accurate and clearly show their sources?
+- How many recommendations are useful on the detail page, and how should it handle a city with few comparable listings?
+- Would a 2D or 3D plot help renters understand which listings were recommended?
 
 ## Next investigation
 
-My next investigation will explore RAG using a small set of official rental documents to check whether the app gives clear answers with sources and recognizes when information is missing. I will also test whether one chat can handle rental searches, follow-up questions, and regulation questions without mixing up the tasks.
+Pilot Similar apartments with a city that has enough listings for comparison, such as Austin, TX. Inspect recommended pairs against the source descriptions and amenities to see whether the ranking produces useful alternatives. Then try a scatter plot that highlights the selected listing and its recommended neighbors.

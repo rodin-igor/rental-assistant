@@ -29,7 +29,6 @@ class SearchFilters(BaseModel):
 
     city: str | None = None
     state: str | None = None
-    neighborhood: str | None = None
     bedrooms: int | None = None
     max_monthly_rent: float | None = None
     dogs_allowed: bool | None = None
@@ -44,7 +43,6 @@ class FilterChanges(BaseModel):
 
     city: str | None = None
     state: str | None = None
-    neighborhood: str | None = None
     bedrooms: int | None = None
     max_monthly_rent: float | None = None
     dogs_allowed: bool | None = None
@@ -101,7 +99,6 @@ class Listing(BaseModel):
     description: str
     city: str
     state: str
-    neighborhood: str | None = None
     monthly_rent: float
     bedrooms: int
     dogs_allowed: bool | None = None
@@ -140,8 +137,9 @@ Omit fields the message does not change. Set a field to null only when the rente
 explicitly removes that requirement. Preserve false booleans and do not invent
 an unspecified budget or pet preference. Amenities changes contain the complete
 updated amenities list, preserving prior amenities unless explicitly removed.
-Do not guess a missing city or state. A neighborhood alone is not a full location;
-if city and state are already current, adding a neighborhood preserves them.
+Do not guess a missing city or state. Explain that search supports city and state
+when a renter asks for a neighborhood, and ask for either value that is missing.
+Keep the current city and state when no new city or state is requested.
 If the city changes and no new state is provided or unambiguously established by
 the conversation, clear the old state and ask rather than carrying it to a new city.
 
