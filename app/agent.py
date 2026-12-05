@@ -95,12 +95,16 @@ class Listing(BaseModel):
     """Property information displayed in a result card."""
 
     id: str
-    title: str
-    description: str
+    title: str | None
+    description: str | None
     city: str
     state: str
     monthly_rent: float
-    bedrooms: int
+    bedrooms: int | None
+    bathrooms: float | None = None
+    square_feet: int | None = None
+    address: str | None = None
+    source: str | None = None
     dogs_allowed: bool | None = None
     cats_allowed: bool | None = None
     amenities: list[str] = Field(default_factory=list)
@@ -114,6 +118,7 @@ class SearchResponse(BaseModel):
     message: str
     filters: SearchFilters
     listings: list[Listing] = Field(default_factory=list)
+    search_performed: bool = False
     clarification_question: str | None = None
 
 

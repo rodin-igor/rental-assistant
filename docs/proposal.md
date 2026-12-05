@@ -83,7 +83,7 @@ The model's job is to translate a message into a small set of search fields and 
 
 ## Data use
 
-The LLM will extract the user's requirements, such as location, budget, bedrooms, and pet preferences. The application will validate those values and use parameterized SQL to retrieve listings that match the applied filters.
+The LLM extracts the user's requirements, such as location, budget, bedrooms, and pet preferences. The application validates those values and uses parameterized SQL to retrieve listings that match the applied filters. A completed search shows up to 50 results ordered by monthly rent from lowest to highest.
 
 For Similar apartments, a separate query uses the selected listing's city and state to find candidates and excludes the selected listing itself. Rent, bedroom count, size, pet policy, and other original search filters can differ. When the original filters are available, the page calls out departures such as rent above budget, a different bedroom count, or unknown dog permission. Opening a detail page uses stored listings and embeddings without a new model call.
 
