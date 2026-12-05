@@ -1,13 +1,14 @@
 """Routes and a minimal page for the rental assistant prototype."""
 
+import os
 from typing import Annotated
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic_ai.models import Model
 
-from app import listings
+from app import listings, workspaces
 from app.agent import (
     AgentUnavailableError,
     ApplyRequest,
@@ -107,7 +108,7 @@ PAGE = r"""<!doctype html>
           <label for="message">Describe your rental needs</label>
           <textarea id="message" name="message" rows="3" required
             placeholder="Two bedrooms in Honolulu, HI, up to $2,500, with dogs allowed"></textarea>
-          <p class="hint">Send uses your conversation and applied filters, and ignores unapplied edits.</p>
+          <p class="hint">Press Ctrl+Enter to send. Chat uses your applied filters and conversation.</p>
           <button id="submit" type="submit">Send</button>
         </form>
         <p id="request-status" role="status" aria-live="polite"></p>
@@ -132,6 +133,7 @@ PAGE = r"""<!doctype html>
       draftFilters: null,
       clarificationQuestion: null,
       history: [],
+      listingIds: null,
       busy: false,
     };
 
@@ -185,6 +187,7 @@ PAGE = r"""<!doctype html>
     }
 
     function showListings(listings) {
+      state.listingIds = listings.map((listing) => listing.id);
       field('results').textContent = listings.length
         ? `${listings.length} matching listings shown.`
         : 'No matching listings. Try changing your filters.';
@@ -226,6 +229,55 @@ PAGE = r"""<!doctype html>
         : 'Filters applied.', filters);
     }
 
+    async function rememberSearch() {
+      const response = await fetch('/workspace', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          applied_filters: state.appliedFilters,
+          draft_filters: state.draftFilters,
+          clarification_question: state.clarificationQuestion,
+          history: state.history,
+          listing_ids: state.listingIds,
+        }),
+      });
+      if (!response.ok) throw new Error('Could not save search.');
+    }
+
+    async function saveCurrentSearch() {
+      try {
+        await rememberSearch();
+        requestStatus('');
+      } catch {
+        requestStatus('Your search is visible here, but could not be saved to this browser.', true);
+      }
+    }
+
+    async function restoreSavedSearch() {
+      setBusy(true);
+      try {
+        const response = await fetch('/workspace');
+        if (!response.ok) throw new Error('Could not restore search.');
+        const saved = await response.json();
+        if (!saved) return;
+        state.appliedFilters = saved.applied_filters;
+        state.draftFilters = saved.draft_filters;
+        state.clarificationQuestion = saved.clarification_question;
+        for (const entry of saved.history) {
+          recordEntry(entry.role, entry.content, entry.filters ?? null);
+        }
+        showFilters(state.draftFilters ?? state.appliedFilters);
+        field('filter-status').textContent = state.clarificationQuestion
+          ? 'Draft needs clarification: ' + state.clarificationQuestion
+          : 'Saved filters restored.';
+        if (saved.listing_ids !== null) showListings(saved.listings);
+      } catch {
+        requestStatus('Your saved search could not be restored. Reload to try again.', true);
+      } finally {
+        setBusy(false);
+      }
+    }
+
     async function post(path, payload) {
       const response = await fetch(path, {
         method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -264,7 +316,7 @@ PAGE = r"""<!doctype html>
         recordEntry('assistant', reply);
         recordSnapshot(data.filters);
         field('message').value = '';
-        requestStatus('');
+        await saveCurrentSearch();
       } catch (error) {
         requestStatus(error.message || 'Unable to send. Your changes are preserved.', true);
       } finally {
@@ -283,7 +335,7 @@ PAGE = r"""<!doctype html>
         acceptCandidate(data);
         recordSnapshot(data.filters);
         field('message').value = '';
-        requestStatus('');
+        await saveCurrentSearch();
       } catch (error) {
         requestStatus(error.message || 'Unable to apply. Your changes are preserved.', true);
       } finally {
@@ -294,6 +346,18 @@ PAGE = r"""<!doctype html>
     field('filter-fields').addEventListener('input', () => {
       field('filter-status').textContent = 'Unapplied edits. Click Apply filters to use them.';
     });
+
+    field('message').addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || !event.ctrlKey || event.isComposing) return;
+      event.preventDefault();
+      if (!state.busy && !event.repeat) field('search-form').requestSubmit(field('submit'));
+    });
+
+    field('listing-results').addEventListener('click', (event) => {
+      if (state.busy) event.preventDefault();
+    });
+
+    restoreSavedSearch();
   </script>
 </body>
 </html>
@@ -329,10 +393,33 @@ def listing_detail(listing_id: str) -> str:
     return render_listing(listing)
 
 
+@app.get("/workspace")
+def load_workspace(request: Request, response: Response) -> workspaces.RestoredWorkspace | None:
+    response.headers["Cache-Control"] = "no-store"
+    return workspaces.load_workspace(request.cookies.get(workspaces.COOKIE_NAME))
+
+
+@app.put("/workspace", status_code=204)
+def save_workspace(snapshot: workspaces.WorkspaceSnapshot, request: Request) -> Response:
+    token = workspaces.save_workspace(request.cookies.get(workspaces.COOKIE_NAME), snapshot)
+    response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+    response.set_cookie(
+        workspaces.COOKIE_NAME,
+        token,
+        max_age=workspaces.COOKIE_MAX_AGE,
+        httponly=True,
+        secure=request.url.scheme == "https" or bool(os.getenv("K_SERVICE")),
+        samesite="lax",
+    )
+    return response
+
+
 @app.exception_handler(AgentUnavailableError)
 @app.exception_handler(listings.ListingsUnavailableError)
+@app.exception_handler(workspaces.WorkspaceUnavailableError)
 async def unavailable(
-    request: Request, error: AgentUnavailableError | listings.ListingsUnavailableError
+    request: Request,
+    error: AgentUnavailableError | listings.ListingsUnavailableError | workspaces.WorkspaceUnavailableError,
 ) -> JSONResponse:
     """Return only application-authored errors, never raw provider details."""
     return JSONResponse(status_code=503, content={"detail": str(error)})

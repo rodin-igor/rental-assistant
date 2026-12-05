@@ -91,11 +91,13 @@ For Similar apartments, a separate query uses the selected listing's city and st
 
 Version one will use PostgreSQL on Neon to store listings and persist conversations, search history, filters, results, and liked listing IDs. Stored search results and likes will reference their listing records.
 
-The app will use an anonymous workspace. A persistent browser cookie will hold
-a random workspace token, and Neon will hold the saved work. The app uses the
-token to look up the workspace when the renter returns in the same browser,
-including after an app restart. Clearing the cookie or switching browsers
-starts a new workspace. This workflow requires no account or login.
+The app uses an anonymous workspace. A persistent browser cookie holds a
+random workspace token and renews for 30 days whenever search state is saved.
+Neon stores the token hash, conversation, applied filters, any pending draft,
+and the listing IDs in result order. The app restores the latest saved search
+when the renter returns from a detail page, reloads, or reopens the app in the
+same browser. Clearing the cookie or switching browsers starts a new workspace.
+This workflow requires no account or login.
 
 ## Searchable text
 
@@ -104,6 +106,8 @@ The main search uses keyword matching in listing descriptions and amenities for 
 Similar apartments is the user-facing semantic feature. A separate data-loading step generates one embedding per listing from its description and amenities and stores it with pgvector in Neon. The recommendations query orders eligible listings by cosine distance from the selected listing's embedding. Any visualization of the embeddings will be based on a lower-dimensional projection, while the ranked recommendations will use the full vectors.
 
 ## Human review
+
+Renters can send chat messages with the Send button or Ctrl+Enter.
 
 Users will review the model's interpretation through visible extracted filters. Direct filter edits take effect when the user clicks Apply filters; this uses the edited values without calling the model and discards any unsent chat message. Sending a chat message ignores unapplied manual filter edits and automatically applies relevant model-extracted changes using the conversation history and current applied filters. Messages with no relevant changes leave the filters unchanged. Searches can run automatically when the request is clear. Ambiguous users' requirements will need clarifications.
 

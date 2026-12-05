@@ -1,8 +1,8 @@
 # Rental Assistant
 
 A FastAPI page that turns rental requests into editable search filters using a
-Pydantic AI agent. Chat includes the current tab's conversation history, applied
-filters, and any draft awaiting clarification.
+Pydantic AI agent. Chat includes the conversation history, applied filters, and
+any draft awaiting clarification.
 
 ## Run locally
 
@@ -41,7 +41,8 @@ request, then queries Neon with the resulting filters.
 - **Send** ignores unapplied manual edits, supplies the current state and full
   conversation history to the model, and automatically applies relevant changes.
   Requirements not mentioned in the new message stay unchanged. The model can
-  remove a requirement when explicitly asked.
+  remove a requirement when explicitly asked. Press **Ctrl+Enter** in the
+  message box to send.
 - A missing city/state or an ambiguous requirement remains a clarification draft.
   Earlier complete filters are preserved until the draft is complete. Direct
   Apply can supersede a chat draft; a later message can finish an incomplete
@@ -52,8 +53,10 @@ request, then queries Neon with the resulting filters.
 Both paths show up to 50 listings, cheapest first, for a complete search. Click
 a result to open its source description, amenities, price, pet policy, and
 other available fields. The listings come from a historical dataset.
-Conversation and filters live in the current tab and reset on reload.
-Similar apartments and reopening saved work are planned features.
+After a successful chat or Apply, the app saves the conversation, filters, and
+ordered results to Neon. A browser cookie restores them when you return from a
+listing or reopen the app in the same browser. Similar apartments is a planned
+feature.
 [Project proposal](docs/proposal.md)
 
 ## Set up the database schema

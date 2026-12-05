@@ -1,0 +1,54 @@
+"""Browser workspace route contracts."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import workspaces
+
+
+def test_new_browser_has_no_saved_search(client: TestClient) -> None:
+    response = client.get("/workspace")
+    assert response.status_code == 200
+    assert response.json() is None
+
+
+def test_save_and_restore_uses_browser_cookie(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saved: dict[str, workspaces.WorkspaceSnapshot] = {}
+    expected_token = "a" * 43
+
+    def save(token: str | None, snapshot: workspaces.WorkspaceSnapshot) -> str:
+        assert token in (None, expected_token)
+        saved[expected_token] = snapshot
+        return expected_token
+
+    def load(token: str | None) -> workspaces.RestoredWorkspace | None:
+        if token is None or token not in saved:
+            return None
+        return workspaces.RestoredWorkspace.model_validate(saved[token].model_dump())
+
+    monkeypatch.setattr(workspaces, "save_workspace", save)
+    monkeypatch.setattr(workspaces, "load_workspace", load)
+    snapshot = {
+        "applied_filters": {"city": "Austin", "state": "TX"},
+        "draft_filters": {"city": "Honolulu", "bedrooms": 2},
+        "clarification_question": "Which state?",
+        "history": [{"role": "user", "content": "Two bedrooms in Honolulu"}],
+        "listing_ids": [],
+    }
+    write = client.put("/workspace", json=snapshot)
+    assert write.status_code == 204
+    assert "HttpOnly" in write.headers["set-cookie"]
+    assert "SameSite=lax" in write.headers["set-cookie"]
+    assert client.cookies[workspaces.COOKIE_NAME] == expected_token
+
+    restored = client.get("/workspace")
+    assert restored.headers["cache-control"] == "no-store"
+    assert restored.json()["applied_filters"]["city"] == "Austin"
+    assert restored.json()["draft_filters"]["bedrooms"] == 2
+    assert restored.json()["clarification_question"] == "Which state?"
+    assert restored.json()["history"][0]["content"] == "Two bedrooms in Honolulu"
+    assert restored.json()["listing_ids"] == []
+    client.cookies.clear()
+    assert client.get("/workspace").json() is None
