@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import workspaces
+from app.agent import Listing
 
 
 def test_new_browser_has_no_saved_search(client: TestClient) -> None:
@@ -54,3 +55,45 @@ def test_save_and_restore_uses_browser_cookie(
     assert restored.json()["page"] == snapshot["page"]
     client.cookies.clear()
     assert client.get("/workspace").json() is None
+
+
+def test_likes_follow_the_workspace_cookie(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    listing = Listing(
+        id="1", title="Apartment", description=None, city="Honolulu", state="HI",
+        monthly_rent=2000, bedrooms=1,
+    )
+    token = "L" * 43
+    saved: set[str] = set()
+
+    def set_like(current: str | None, listing_id: str, liked: bool) -> str | None:
+        assert current is None or current == token
+        if liked:
+            saved.add(listing_id)
+        else:
+            saved.discard(listing_id)
+        return token
+
+    def load(current: str | None) -> list[Listing]:
+        return [listing] if current == token and listing.id in saved else []
+
+    monkeypatch.setattr(workspaces, "set_liked_listing", set_like)
+    monkeypatch.setattr(workspaces, "load_liked_listings", load)
+
+    assert 'href="/liked-listings"' in client.get("/").text
+    assert client.get("/liked-listings").status_code == 200
+    assert client.get("/likes").json() == []
+    write = client.put("/likes/1", json={"liked": True})
+    assert write.status_code == 204
+    assert client.cookies[workspaces.COOKIE_NAME] == token
+    assert "HttpOnly" in write.headers["set-cookie"]
+    assert "SameSite=lax" in write.headers["set-cookie"]
+    assert [row["id"] for row in client.get("/likes").json()] == ["1"]
+    assert client.put("/likes/1", json={"liked": False}).status_code == 204
+    assert client.get("/likes").json() == []
+
+
+def test_anonymous_likes_are_empty_without_a_workspace(client: TestClient) -> None:
+    response = client.get("/likes")
+    assert response.status_code == 200
+    assert response.json() == []
+    assert response.headers["cache-control"] == "no-store"

@@ -51,6 +51,7 @@ def test_listing_detail_escapes_listing_content_and_handles_missing_record(
     assert "&lt;script&gt;" in detail.text
     assert "<script>" not in detail.text
     assert "Imported records" in detail.text
+    assert 'data-like-id="101"' in detail.text
     assert "Similar apartments" in detail.text
     assert "No similar apartments are available" in detail.text
     assert client.get("/listings/missing").status_code == 404

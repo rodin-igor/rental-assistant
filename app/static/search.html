@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rental Assistant</title>
   <link rel="stylesheet" href="/assets/search.css">
+  <script src="/assets/listing-cards.js" defer></script>
+  <script src="/assets/likes.js" defer></script>
   <script src="/assets/search.js" defer></script>
 </head>
 <body>
@@ -12,6 +14,7 @@
     <header class="brand">
       <span class="brand-mark"><svg aria-hidden="true"><use href="/assets/icons.svg#house"></use></svg></span>
       <h1>Rental Assistant</h1>
+      <a class="liked-link" href="/liked-listings">Liked listings</a>
     </header>
     <main>
       <section class="panel filters" aria-labelledby="filter-heading">
@@ -105,6 +108,7 @@
             </label>
           </div>
           <p id="results" role="status">Search for a city and state to see listings.</p>
+          <p class="like-status" data-like-status role="status"></p>
           <details id="search-query" class="query-explanation" hidden>
             <summary>Why these results?</summary>
             <p>The query applies your filters and sorts by rent from lowest to highest.

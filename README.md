@@ -69,6 +69,11 @@ shows differences from the active search when available. A plot compares
 cosine similarity with monthly rent by default. Use the **i** control to switch
 the vertical axis to bedrooms, square footage, or bathrooms.
 
+Use **Like** on a result card or its detail page to save that listing in the
+current browser workspace. **Liked listings** shows saved cards with a
+**View details** link. Press the selected **Like** button again to remove a
+listing from the list.
+
 - **Clear chat** clears the conversation, unsent message, and pending
   clarification. The applied filters and results stay on the page.
 - **Clear filters** clears the search, pending draft, and results. The previous

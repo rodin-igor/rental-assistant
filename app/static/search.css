@@ -25,6 +25,7 @@ h1, h2, h3, p { margin: 0; }
 .brand h1 { font-size: clamp(1.5rem, 3vw, 2.15rem); letter-spacing: -.045em; }
 .brand-mark { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: .75rem; background: var(--button); color: white; }
 .brand svg { width: 1.35rem; height: 1.35rem; }
+.liked-link { margin-inline-start: auto; color: var(--accent); font-weight: 600; }
 .panel { padding: clamp(1rem, 2vw, 1.4rem); border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); min-width: 0; }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .6rem; margin-bottom: .85rem; }
 h2 { font-size: 1.1rem; }
@@ -97,6 +98,29 @@ button:disabled { opacity: .55; cursor: default; }
 .listing-facts { display: flex; flex-wrap: wrap; gap: .25rem .55rem; }
 .listing-facts span { display: inline-flex; align-items: center; gap: .2rem; }
 .listing-facts .allowed { color: var(--accent); }
+.listing-actions, .detail-actions, .page-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .8rem;
+  align-items: center;
+}
+.listing-actions { margin-top: .35rem; }
+.detail-actions { margin-bottom: 1rem; }
+.like-status { color: var(--quiet); font-size: .85rem; }
+.like-button::before { content: "♡"; margin-inline-end: .25em; }
+.like-button[aria-pressed="true"]::before { content: "♥"; }
+.like-button[aria-pressed="true"] { background: var(--mint); border-color: var(--accent); }
+.detail-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.2rem;
+  padding: .34rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  font-size: .85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
 .query-explanation { margin-top: .75rem; border: 1px solid var(--line); border-radius: .65rem; padding: .65rem; }
 .query-explanation summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 .query-explanation p { margin: .55rem 0; color: var(--quiet); font-size: .875rem; }
