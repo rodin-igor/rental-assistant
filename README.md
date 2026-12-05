@@ -61,7 +61,12 @@ bedrooms**. Chat can still specify separate counts such as 2 or 4. The 27
 amenity options and the keyword field stay visible above the pet controls.
 The app saves the conversation, filters, and current result page to Neon.
 A browser cookie restores them when you return from a listing or reopen the
-app in the same browser. Similar apartments is a planned feature.
+app in the same browser.
+
+**Similar apartments** appears on listing detail pages. It uses stored
+embeddings to rank up to five alternatives in the same city and state, and
+shows differences from the active search when available. Austin, TX is the
+initial embedding pilot.
 
 - **Clear chat** clears the conversation, unsent message, and pending
   clarification. The applied filters and results stay on the page.
@@ -83,6 +88,15 @@ uv run python -m scripts.migrate_database
 The command applies pending migrations from `db/migrations/`. This creates the
 schema for listings, embeddings, and saved work. Loading the rental CSV is a
 separate step.
+
+Generate missing embeddings for a city with:
+
+```sh
+uv run python -m scripts.embed_listings --city Austin --state TX
+```
+
+The loader uses the configured course gateway and commits embeddings in
+batches. The web app reads stored vectors when opening a listing.
 
 ## Checks
 

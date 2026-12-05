@@ -20,7 +20,12 @@ from app.agent import (
     model_dependency,
 )
 from app.listing_page import render_listing
-from app.service import apply_filters, browse_page, interpret_search
+from app.service import (
+    apply_filters,
+    browse_page,
+    interpret_search,
+    recommendation_context,
+)
 
 load_dotenv()
 
@@ -51,12 +56,14 @@ async def apply(request: ApplyRequest) -> SearchResponse:
 
 
 @app.get("/listings/{listing_id}", response_class=HTMLResponse)
-def listing_detail(listing_id: str) -> str:
+def listing_detail(listing_id: str, request: Request, response: Response) -> str:
     """Show a source listing by ID."""
     listing = listings.get_listing(listing_id)
     if listing is None:
         raise HTTPException(status_code=404, detail="Listing not found.")
-    return render_listing(listing)
+    response.headers["Cache-Control"] = "no-store"
+    matches, filters = recommendation_context(listing, request.cookies.get(workspaces.COOKIE_NAME))
+    return render_listing(listing, matches, filters)
 
 
 @app.post("/listings/page", response_model=SearchResponse)

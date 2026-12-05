@@ -25,6 +25,13 @@ from app.listings import LISTING_FIELDS
 
 COOKIE_NAME = "rental_workspace"
 COOKIE_MAX_AGE = 30 * 24 * 60 * 60
+LATEST_WORKSPACE_SEARCH = """
+    FROM public.workspaces AS workspace
+    JOIN public.saved_searches AS searches ON searches.workspace_id = workspace.id
+    WHERE workspace.token_hash = %s
+    ORDER BY searches.id DESC
+    LIMIT 1
+"""
 
 
 class WorkspaceSnapshot(BaseModel):
@@ -78,14 +85,7 @@ def load_workspace(token: str | None) -> RestoredWorkspace | None:
         return None
     with _connection() as connection:
         search = connection.execute(
-            """
-            SELECT searches.id, searches.filters, searches.conversation
-            FROM public.workspaces AS workspace
-            JOIN public.saved_searches AS searches ON searches.workspace_id = workspace.id
-            WHERE workspace.token_hash = %s
-            ORDER BY searches.id DESC
-            LIMIT 1
-            """,
+            "SELECT searches.id, searches.filters, searches.conversation " + LATEST_WORKSPACE_SEARCH,
             (token_hash,),
         ).fetchone()
         if search is None:
@@ -110,6 +110,20 @@ def load_workspace(token: str | None) -> RestoredWorkspace | None:
             **state, "history": search["conversation"], "listings": restored,
             "listing_ids": [listing.id for listing in restored] if performed else None,
         })
+
+
+def load_applied_filters(token: str | None) -> SearchFilters | None:
+    token_hash = _token_hash(token)
+    if token_hash is None:
+        return None
+    with _connection() as connection:
+        row = connection.execute(
+            "SELECT searches.filters -> 'applied_filters' AS applied_filters " + LATEST_WORKSPACE_SEARCH,
+            (token_hash,),
+        ).fetchone()
+    if row is None or row["applied_filters"] is None:
+        return None
+    return SearchFilters.model_validate(row["applied_filters"])
 
 
 def save_workspace(token: str | None, snapshot: WorkspaceSnapshot) -> str:

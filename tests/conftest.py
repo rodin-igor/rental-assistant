@@ -26,8 +26,12 @@ def no_listing_matches(monkeypatch: pytest.MonkeyPatch) -> None:
     def get(listing_id: str) -> Listing | None:
         return None
 
+    def similar(selected: Listing) -> list[Listing]:
+        return []
+
     monkeypatch.setattr(listings, "find_listings", find)
     monkeypatch.setattr(listings, "get_listing", get)
+    monkeypatch.setattr(listings, "similar_listings", similar)
 
 
 @pytest.fixture
