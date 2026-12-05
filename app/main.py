@@ -14,6 +14,7 @@ from app import listings, workspaces
 from app.agent import (
     AgentUnavailableError,
     ApplyRequest,
+    Listing,
     PageRequest,
     SearchRequest,
     SearchResponse,
@@ -39,6 +40,28 @@ app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
 def home() -> FileResponse:
     """Show the rental search page."""
     return FileResponse(ASSETS / "search.html", media_type="text/html")
+
+
+@app.get("/liked-listings", response_class=HTMLResponse)
+def liked_listings_page() -> FileResponse:
+    return FileResponse(ASSETS / "liked-listings.html", media_type="text/html")
+
+
+@app.get("/likes")
+def liked_listings(request: Request, response: Response) -> list[Listing]:
+    response.headers["Cache-Control"] = "no-store"
+    return workspaces.load_liked_listings(request.cookies.get(workspaces.COOKIE_NAME))
+
+
+@app.put("/likes/{listing_id}", status_code=204)
+def update_like(listing_id: str, change: workspaces.LikeUpdate, request: Request) -> Response:
+    try:
+        token = workspaces.set_liked_listing(
+            request.cookies.get(workspaces.COOKIE_NAME), listing_id, change.liked,
+        )
+    except workspaces.ListingNotFoundError:
+        raise HTTPException(status_code=404, detail="Listing not found.") from None
+    return _workspace_write_response(request, token)
 
 
 @app.post("/search", response_model=SearchResponse)
@@ -80,7 +103,13 @@ def load_workspace(request: Request, response: Response) -> workspaces.RestoredW
 @app.put("/workspace", status_code=204)
 def save_workspace(snapshot: workspaces.WorkspaceSnapshot, request: Request) -> Response:
     token = workspaces.save_workspace(request.cookies.get(workspaces.COOKIE_NAME), snapshot)
+    return _workspace_write_response(request, token)
+
+
+def _workspace_write_response(request: Request, token: str | None) -> Response:
     response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+    if token is None:
+        return response
     response.set_cookie(
         workspaces.COOKIE_NAME,
         token,

@@ -1,4 +1,4 @@
-"""Store browser search snapshots and their ordered results in PostgreSQL."""
+"""Store saved searches and liked listings for each browser workspace."""
 
 import os
 import re
@@ -56,6 +56,14 @@ class RestoredWorkspace(WorkspaceSnapshot):
     search_query: SearchQuery | None = None
 
 
+class LikeUpdate(BaseModel):
+    liked: bool
+
+
+class ListingNotFoundError(LookupError):
+    """The requested listing could not be liked because it does not exist."""
+
+
 class WorkspaceUnavailableError(RuntimeError):
     """A user-facing error for workspace storage failures."""
 
@@ -79,6 +87,72 @@ def _token_hash(token: str | None) -> bytes | None:
     if token is None or re.fullmatch(r"[A-Za-z0-9_-]{43}", token) is None:
         return None
     return sha256(token.encode("ascii")).digest()
+
+
+def _workspace_for_update(
+    connection: psycopg.Connection[dict[str, Any]], token: str | None, *, create: bool
+) -> tuple[int | None, str | None]:
+    workspace = connection.execute(
+        "SELECT id FROM public.workspaces WHERE token_hash = %s FOR UPDATE",
+        (_token_hash(token),),
+    ).fetchone()
+    if workspace is not None:
+        return workspace["id"], token
+    if not create:
+        return None, None
+    token = token_urlsafe(32)
+    workspace = connection.execute(
+        "INSERT INTO public.workspaces (token_hash) VALUES (%s) RETURNING id",
+        (_token_hash(token),),
+    ).fetchone()
+    assert workspace is not None
+    return workspace["id"], token
+
+
+def load_liked_listings(token: str | None) -> list[Listing]:
+    token_hash = _token_hash(token)
+    if token_hash is None:
+        return []
+    with _connection() as connection:
+        rows = connection.execute(
+            "SELECT listing.* FROM (" + LISTING_FIELDS + """) AS listing
+            JOIN public.liked_listings AS liked ON liked.listing_id = listing.id
+            JOIN public.workspaces AS workspace ON workspace.id = liked.workspace_id
+            WHERE workspace.token_hash = %s
+            ORDER BY liked.created_at DESC, listing.id
+            """,
+            (token_hash,),
+        )
+        return [Listing.model_validate(row) for row in rows]
+
+
+def set_liked_listing(token: str | None, listing_id: str, liked: bool) -> str | None:
+    """Set the desired state once per listing and reuse the existing workspace."""
+    if not liked and _token_hash(token) is None:
+        return None
+    with _connection() as connection:
+        if liked:
+            listing = connection.execute(
+                "SELECT id FROM public.listings WHERE id = %s FOR KEY SHARE", (listing_id,)
+            ).fetchone()
+            if listing is None:
+                raise ListingNotFoundError
+        workspace_id, token = _workspace_for_update(connection, token, create=liked)
+        if workspace_id is None:
+            return None
+        if liked:
+            connection.execute(
+                """INSERT INTO public.liked_listings (workspace_id, listing_id)
+                   VALUES (%s, %s)
+                   ON CONFLICT (workspace_id, listing_id) DO NOTHING""",
+                (workspace_id, listing_id),
+            )
+        else:
+            connection.execute(
+                "DELETE FROM public.liked_listings WHERE workspace_id = %s AND listing_id = %s",
+                (workspace_id, listing_id),
+            )
+        return token
 
 
 def load_workspace(token: str | None) -> RestoredWorkspace | None:
@@ -134,17 +208,8 @@ def load_applied_filters(token: str | None) -> SearchFilters | None:
 def save_workspace(token: str | None, snapshot: WorkspaceSnapshot) -> str:
     """Write a snapshot and the ordered listing references in one transaction."""
     with _connection() as connection:
-        workspace = connection.execute(
-            "SELECT id FROM public.workspaces WHERE token_hash = %s FOR UPDATE",
-            (_token_hash(token),),
-        ).fetchone()
-        if workspace is None:
-            token = token_urlsafe(32)
-            workspace = connection.execute(
-                "INSERT INTO public.workspaces (token_hash) VALUES (%s) RETURNING id",
-                (_token_hash(token),),
-            ).fetchone()
-        assert workspace is not None and token is not None
+        workspace_id, token = _workspace_for_update(connection, token, create=True)
+        assert workspace_id is not None and token is not None
         state = snapshot.model_dump(mode="json", exclude={"history", "listing_ids"})
         state["search_performed"] = snapshot.listing_ids is not None
         conversation = [entry.model_dump(mode="json") for entry in snapshot.history]
@@ -157,7 +222,7 @@ def save_workspace(token: str | None, snapshot: WorkspaceSnapshot) -> str:
             VALUES (%s, %s, %s, %s)
             RETURNING id
             """,
-            (workspace["id"], prompt, Jsonb(state), Jsonb(conversation)),
+            (workspace_id, prompt, Jsonb(state), Jsonb(conversation)),
         ).fetchone()
         assert search is not None
         if snapshot.listing_ids:

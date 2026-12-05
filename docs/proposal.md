@@ -79,7 +79,7 @@ documents how to prepare the listings.
 
 2. Editable search and listing comparison. Show the extracted filters, allow direct changes, and return matching listings. Let the renter open a result to inspect its details and compare similar apartments.
 
-3. Liked list: let users add, remove, and reopen selected listings
+3. Liked listings. Renters can like or unlike a listing from search results or its detail page. The Liked listings page shows saved listings with a View details link and the option to unlike them.
 
 ## LLM role
 
@@ -96,7 +96,8 @@ For Similar apartments, a separate query uses the selected listing's city and st
 Version one will use PostgreSQL on Neon to store listings and persist conversations, search history, filters, results, and liked listing IDs. Stored search results and likes will reference their listing records.
 
 The app uses an anonymous workspace. A persistent browser cookie holds a
-random workspace token and renews for 30 days whenever search state is saved.
+random workspace token and renews for 30 days whenever search state or a like
+is saved. Liked listings are saved separately from the search and chat.
 Neon stores the token hash, conversation, applied filters, any pending draft,
 and the current page and its listing IDs in result order. The app restores the latest saved search
 when the renter returns from a detail page, reloads, or reopens the app in the

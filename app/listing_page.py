@@ -119,13 +119,22 @@ def render_listing(
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{title} | Rental Assistant</title>
   <link rel="stylesheet" href="/assets/search.css">
+  <script src="/assets/likes.js" defer></script>
   <script src="/assets/similarity-plots.js" defer></script>
 </head>
 <body class="listing-detail">
-  <nav><a href="/">Rental search</a></nav>
+  <nav class="page-links">
+    <a href="/">Rental search</a>
+    <a href="/liked-listings">Liked listings</a>
+  </nav>
   <main>
     <h1>{title}</h1>
     <p>{location} · Historical rental listing</p>
+    <div class="detail-actions">
+      <button class="secondary like-button" type="button" data-like-id="{escape(listing.id)}"
+        aria-label="Like {title}" aria-pressed="false" disabled>Like</button>
+      <p class="like-status" data-like-status role="status"></p>
+    </div>
     <section class="panel" aria-label="Listing details"><dl>{details}</dl></section>
     <section class="panel" aria-labelledby="description">
       <h2 id="description">Listing description</h2><p class="description">{description}</p>
