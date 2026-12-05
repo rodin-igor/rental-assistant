@@ -5,10 +5,11 @@ from pydantic_ai.exceptions import AgentRunError, ModelHTTPError
 from pydantic_ai.models import Model
 from starlette.concurrency import run_in_threadpool
 
-from app import listings
+from app import listings, workspaces
 from app.agent import (
     AgentUnavailableError,
     ApplyRequest,
+    Listing,
     PageInfo,
     PageRequest,
     PageSize,
@@ -18,6 +19,21 @@ from app.agent import (
     interpret,
 )
 from app.rules import location_question, merge_filter_changes
+
+
+def recommendation_context(
+    listing: Listing, token: str | None
+) -> tuple[list[Listing] | None, SearchFilters | None]:
+    try:
+        matches = listings.similar_listings(listing)
+    except listings.ListingsUnavailableError:
+        return None, None
+    if not matches:
+        return matches, None
+    try:
+        return matches, workspaces.load_applied_filters(token)
+    except workspaces.WorkspaceUnavailableError:
+        return matches, None
 
 
 async def _search_if_complete(

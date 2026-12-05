@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import listings
+from app import listings, workspaces
 from app.agent import Listing, PageSize, SearchFilters
 
 
@@ -49,7 +49,30 @@ def test_listing_detail_escapes_listing_content_and_handles_missing_record(
     assert "&lt;script&gt;" in detail.text
     assert "<script>" not in detail.text
     assert "Imported records" in detail.text
+    assert "Similar apartments" in detail.text
+    assert "No similar apartments are available" in detail.text
     assert client.get("/listings/missing").status_code == 404
+
+
+def test_detail_links_recommendations_and_explains_filter_differences(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, example_listing: Listing
+) -> None:
+    match = example_listing.model_copy(update={
+        "id": "102", "title": "<Private patio>", "monthly_rent": 2350,
+        "bedrooms": 1, "dogs_allowed": None,
+    })
+    monkeypatch.setattr(listings, "get_listing", {"101": example_listing}.get)
+    monkeypatch.setattr(listings, "similar_listings", lambda listing: [match])
+    monkeypatch.setattr(workspaces, "load_applied_filters", lambda token: SearchFilters(
+        max_monthly_rent=2200, bedrooms=[2], dogs_allowed=True,
+    ))
+    detail = client.get("/listings/101")
+    assert detail.status_code == 200
+    assert 'href="/listings/102">&lt;Private patio&gt;' in detail.text
+    assert "Both list Laundry" in detail.text
+    assert "$150.00 above your budget" in detail.text
+    assert "Outside your bedroom choices" in detail.text
+    assert "Dogs: unknown" in detail.text
 
 
 def test_database_unavailable_returns_safe_error(

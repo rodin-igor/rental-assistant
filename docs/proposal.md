@@ -107,7 +107,9 @@ This workflow requires no account or login.
 
 The main search uses keyword matching in listing descriptions and amenities for requirements such as parking, a gym, or an ocean view. Keyword matches reflect the source text. For requests such as “near the ocean,” the assistant explains that distance filtering is unavailable and can suggest a coastal city and state for the renter to confirm.
 
-Similar apartments is the user-facing semantic feature. A separate data-loading step generates one embedding per listing from its description and amenities and stores it with pgvector in Neon. The recommendations query orders eligible listings by cosine distance from the selected listing's embedding. Any visualization of the embeddings will be based on a lower-dimensional projection, while the ranked recommendations will use the full vectors.
+Similar apartments is the user-facing semantic feature. A separate loader sends each listing's description and amenity tags to the course gateway's embeddings endpoint using `text-embedding-3-small`. It stores one 1,536-dimensional vector and the model name per listing in Neon. Listings need usable description text or amenities to receive an embedding.
+
+The detail page shows up to five other listings from the same city and state. It orders vectors from the same model by ascending pgvector cosine distance (`<=>`), which equals one minus cosine similarity. Rent, bedroom count, size, and pet policy are shown for comparison. Any visualization will use a lower-dimensional projection of the vectors.
 
 ## Human review
 
@@ -155,7 +157,7 @@ The main uncertainties are:
 
 - How accurately will it identify fields such as location, budget, bedrooms, and amenities? How will it handle missing or unclear information?
 
-- How many recommendations are useful on the detail page, and how should it handle a city with few comparable listings?
+- Do recommendation rankings improve when explicit amenity overlap receives additional weight?
 - Would a 2D or 3D plot help renters understand which listings were recommended?
 
 ## Next investigation
