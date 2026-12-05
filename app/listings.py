@@ -8,9 +8,8 @@ from typing import LiteralString
 import psycopg
 from psycopg.rows import dict_row
 
-from app.agent import Listing, SearchFilters
+from app.agent import Listing, PageSize, SearchFilters
 
-RESULT_LIMIT = 50
 LISTING_FIELDS = """
     SELECT id, title, description, city, state, monthly_rent, bedrooms,
            bathrooms, square_feet, address, source, dogs_allowed, cats_allowed,
@@ -32,7 +31,7 @@ SEARCH_SQL = LISTING_FIELDS + """
             )
       )
     ORDER BY monthly_rent, id
-    LIMIT %(limit)s
+    LIMIT %(limit)s OFFSET %(offset)s
 """
 
 
@@ -55,7 +54,7 @@ def _read(query: LiteralString, params: Mapping[str, object]) -> list[Listing]:
         raise ListingsUnavailableError("Listings are temporarily unavailable. Please try again.") from None
 
 
-def find_listings(filters: SearchFilters) -> list[Listing]:
+def find_listings(filters: SearchFilters, page: int, page_size: PageSize) -> list[Listing]:
     budget = filters.max_monthly_rent
     return _read(SEARCH_SQL, {
         "city": (filters.city or "").strip(),
@@ -65,7 +64,8 @@ def find_listings(filters: SearchFilters) -> list[Listing]:
         "dogs": filters.dogs_allowed,
         "cats": filters.cats_allowed,
         "amenities": [term.strip() for term in filters.amenities if term.strip()],
-        "limit": RESULT_LIMIT,
+        "limit": page_size + 1,
+        "offset": (page - 1) * page_size,
     })
 
 

@@ -8,7 +8,7 @@ from pydantic_ai.models import override_allow_model_requests
 from pydantic_ai.models.test import TestModel
 
 from app import listings
-from app.agent import Listing, SearchFilters, model_dependency
+from app.agent import Listing, PageSize, SearchFilters, model_dependency
 from app.main import app
 
 
@@ -20,7 +20,7 @@ def deny_real_model_requests() -> Iterator[None]:
 
 @pytest.fixture
 def no_listing_matches(monkeypatch: pytest.MonkeyPatch) -> None:
-    def find(filters: SearchFilters) -> list[Listing]:
+    def find(filters: SearchFilters, page: int, page_size: PageSize) -> list[Listing]:
         return []
 
     def get(listing_id: str) -> Listing | None:

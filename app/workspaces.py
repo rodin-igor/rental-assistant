@@ -13,8 +13,15 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
-from app.agent import ConversationEntry, Listing, SearchFilters
-from app.listings import LISTING_FIELDS, RESULT_LIMIT
+from app.agent import (
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+    ConversationEntry,
+    Listing,
+    PageInfo,
+    SearchFilters,
+)
+from app.listings import LISTING_FIELDS
 
 COOKIE_NAME = "rental_workspace"
 COOKIE_MAX_AGE = 30 * 24 * 60 * 60
@@ -25,7 +32,8 @@ class WorkspaceSnapshot(BaseModel):
     draft_filters: SearchFilters | None = None
     clarification_question: str | None = None
     history: list[ConversationEntry] = Field(default_factory=list)
-    listing_ids: list[str] | None = Field(default=None, max_length=RESULT_LIMIT)
+    listing_ids: list[str] | None = Field(default=None, max_length=MAX_PAGE_SIZE)
+    page: PageInfo | None = None
 
     @field_validator("listing_ids")
     @classmethod
@@ -93,6 +101,11 @@ def load_workspace(token: str | None) -> RestoredWorkspace | None:
             (search["id"],),
         )
         restored = [Listing.model_validate(row) for row in rows]
+        if performed and state.get("page") is None:
+            state["page"] = PageInfo(
+                page=1, page_size=DEFAULT_PAGE_SIZE, has_next=len(restored) > DEFAULT_PAGE_SIZE
+            )
+            restored = restored[:DEFAULT_PAGE_SIZE]
         return RestoredWorkspace.model_validate({
             **state, "history": search["conversation"], "listings": restored,
             "listing_ids": [listing.id for listing in restored] if performed else None,

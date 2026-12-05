@@ -9,6 +9,9 @@ from app import listings
 from app.agent import (
     AgentUnavailableError,
     ApplyRequest,
+    PageInfo,
+    PageRequest,
+    PageSize,
     SearchFilters,
     SearchRequest,
     SearchResponse,
@@ -18,15 +21,20 @@ from app.rules import location_question, merge_filter_changes
 
 
 async def _search_if_complete(
-    filters: SearchFilters, message: str, question: str | None
+    filters: SearchFilters, message: str, question: str | None, page_size: PageSize, page: int = 1
 ) -> SearchResponse:
-    matches = await run_in_threadpool(listings.find_listings, filters) if question is None else []
+    if question is not None:
+        return SearchResponse(
+            message=message, filters=filters, clarification_question=question, filters_updated=True
+        )
+    matches = await run_in_threadpool(listings.find_listings, filters, page, page_size)
     return SearchResponse(
         message=message,
         filters=filters,
-        clarification_question=question,
-        listings=matches,
-        search_performed=question is None,
+        listings=matches[:page_size],
+        search_performed=True,
+        filters_updated=True,
+        page=PageInfo(page=page, page_size=page_size, has_next=len(matches) > page_size),
     )
 
 
@@ -37,7 +45,19 @@ async def apply_filters(request: ApplyRequest) -> SearchResponse:
         request.filters,
         "Complete the location to apply these filters." if question else "Filters applied.",
         question,
+        request.page_size,
     )
+
+
+async def browse_page(request: PageRequest) -> SearchResponse:
+    """Browse another page using the last applied search criteria."""
+    filters = request.filters
+    response = await _search_if_complete(
+        filters, "Listings updated.", location_question(filters.city, filters.state),
+        request.page_size, request.page,
+    )
+    response.filters_updated = False
+    return response
 
 
 async def interpret_search(request: SearchRequest, model: Model) -> SearchResponse:
@@ -52,19 +72,21 @@ async def interpret_search(request: SearchRequest, model: Model) -> SearchRespon
         ) from None
 
     current = request.draft_filters or request.filters
-    if not result.relevant:
+    changes = result.changes.model_dump(exclude_unset=True)
+    clarification = (result.clarification_question or "").strip() or None
+    if not result.relevant or (not changes and clarification is None):
         return SearchResponse(
-            message="I can help with rental search requirements. Tell me what you need in a rental.",
+            message=result.message,
             filters=current,
             clarification_question=request.clarification_question,
         )
-    changes = result.changes.model_dump(exclude_unset=True)
     candidate = SearchFilters.model_validate(
         merge_filter_changes(current.model_dump(), changes)
     )
     question = location_question(candidate.city, candidate.state)
-    question = question or (result.clarification_question or "").strip() or None
-    return await _search_if_complete(candidate, result.message, question)
+    return await _search_if_complete(
+        candidate, result.message, question or clarification, request.page_size
+    )
 
 
 def _gateway_error_message(status_code: int) -> str:
