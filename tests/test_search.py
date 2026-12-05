@@ -27,7 +27,7 @@ def test_budget_follow_up_preserves_other_requirements(
     assert response.status_code == 200
     body = response.json()
     assert body["filters"] == {
-        "city": "Honolulu", "state": "HI", "bedrooms": 2,
+        "city": "Honolulu", "state": "HI", "bedrooms": [2],
         "max_monthly_rent": 2200, "dogs_allowed": True,
         "cats_allowed": None, "amenities": ["parking"],
     }
@@ -74,12 +74,21 @@ def test_manual_filters_reject_unsupported_neighborhood(client: TestClient) -> N
     assert response.json()["detail"][0]["loc"] == ["body", "filters", "neighborhood"]
 
 
+def test_manual_search_accepts_multiple_bedroom_choices(client: TestClient) -> None:
+    response = client.post("/filters/apply", json={
+        "filters": {"city": "Austin", "state": "TX", "bedrooms": [2, 3, 4]},
+    })
+    assert response.status_code == 200
+    assert response.json()["filters"]["bedrooms"] == [2, 3, 4]
+    assert response.json()["search_performed"] is True
+
+
 def test_neighborhood_request_keeps_draft_until_location_is_supplied(
     client: TestClient, test_model: TestModel
 ) -> None:
     test_model.custom_output_args = {
         "message": "I need a location.",
-        "changes": {"bedrooms": 2, "dogs_allowed": True},
+        "changes": {"bedrooms": [2], "dogs_allowed": True},
     }
 
     first = client.post("/search", json={"message": "Two bedrooms in Downtown, dogs allowed."})
@@ -101,7 +110,7 @@ def test_neighborhood_request_keeps_draft_until_location_is_supplied(
     assert second.status_code == 200
     body = second.json()
     assert body["clarification_question"] is None
-    assert body["filters"]["bedrooms"] == 2
+    assert body["filters"]["bedrooms"] == [2]
     assert "neighborhood" not in body["filters"]
     assert body["filters"]["dogs_allowed"] is True
 
@@ -123,7 +132,7 @@ def test_unrelated_message_cannot_change_filters_or_clear_a_pending_question(
 
     assert response.status_code == 200
     assert response.json()["filters"]["city"] == "Honolulu"
-    assert response.json()["filters"]["bedrooms"] == 2
+    assert response.json()["filters"]["bedrooms"] == [2]
     assert response.json()["clarification_question"] == "What budget do you mean by cheap?"
     assert response.json().get("search_performed") is False
 
@@ -158,7 +167,7 @@ def test_manual_apply_works_without_gateway_configuration_or_a_model(
     response = client.post("/filters/apply", json={"filters": filters})
 
     assert response.status_code == 200
-    assert response.json()["filters"]["bedrooms"] == 2
+    assert response.json()["filters"]["bedrooms"] == [2]
     assert bool(response.json()["clarification_question"]) is not complete
     assert response.json()["listings"] == []
     assert response.json().get("search_performed") is complete

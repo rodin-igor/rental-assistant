@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from openai import AsyncOpenAI
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from pydantic_ai import Agent, ToolOutput
 from pydantic_ai.messages import (
     ModelMessage,
@@ -24,6 +24,7 @@ from pydantic_ai.providers.openai import OpenAIProvider
 PageSize = Literal[10, 20, 50, 100]
 DEFAULT_PAGE_SIZE: PageSize = 10
 MAX_PAGE_SIZE = 100
+BedroomCount = Annotated[int, Field(ge=0, le=2_147_483_647)]
 
 
 class PageInfo(BaseModel):
@@ -39,11 +40,24 @@ class SearchFilters(BaseModel):
 
     city: str | None = None
     state: str | None = None
-    bedrooms: int | None = None
+    bedrooms: list[BedroomCount] = Field(default_factory=list)
     max_monthly_rent: float | None = None
     dogs_allowed: bool | None = None
     cats_allowed: bool | None = None
     amenities: list[str] = Field(default_factory=list)
+
+    @field_validator("bedrooms", mode="before")
+    @classmethod
+    def upgrade_bedroom_count(cls, value: object) -> object:
+        """Accept the previous single count from saved searches and older callers."""
+        if value is None:
+            return []
+        return value if isinstance(value, (list, tuple)) else [value]
+
+    @field_validator("bedrooms")
+    @classmethod
+    def unique_bedroom_counts(cls, counts: list[int]) -> list[int]:
+        return sorted(set(counts))
 
 
 class FilterChanges(BaseModel):
@@ -53,7 +67,7 @@ class FilterChanges(BaseModel):
 
     city: str | None = None
     state: str | None = None
-    bedrooms: int | None = None
+    bedrooms: list[BedroomCount] | None = None
     max_monthly_rent: float | None = None
     dogs_allowed: bool | None = None
     cats_allowed: bool | None = None
@@ -163,6 +177,11 @@ Omit fields the message does not change. Set a field to null only when the rente
 explicitly removes that requirement. Preserve false booleans and do not invent
 an unspecified budget or pet preference. Amenities changes contain the complete
 updated amenities list, preserving prior amenities unless explicitly removed.
+
+Bedrooms is a list of exact counts. Use [2] for two bedrooms, [2, 3, 4] for
+two to four bedrooms, and [2, 4] for two or four bedrooms. A studio is [0].
+Use an empty list or null when the renter removes the bedroom requirement.
+Omit bedrooms when a follow-up changes another field.
 
 The app checks each amenity phrase in the listing amenities and description,
 so requests for listing features such as "ocean view", "balcony", or "in-unit

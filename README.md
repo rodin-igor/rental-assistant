@@ -54,6 +54,10 @@ Both paths show listings cheapest first, with 10 per page by default. Choose
 10, 20, 50, or 100 and use **Previous** or **Next** to browse. Click a result
 to see its source description, amenities, price, pet policy, and other available
 fields. The listings come from a historical dataset.
+
+Filters are above the chat and result cards. Select any combination of bedroom
+counts, or choose **Any**. Expand **Amenities** for the 27 labeled options and
+the keyword field for phrases like “ocean view.”
 The app saves the conversation, filters, and current result page to Neon.
 A browser cookie restores them when you return from a listing or reopen the
 app in the same browser. Similar apartments is a planned feature.
@@ -93,7 +97,7 @@ contracts, not the live model's reasoning accuracy.
 
 ## Browser walkthrough
 
-1. Open Editable filters. Set Honolulu, HI, 2 bedrooms, a $2,500 budget, and dogs
+1. In Filters, set Honolulu, HI, 2 bedrooms, a $2,500 budget, and dogs
    allowed. Type an unsent chat message and click **Apply filters**. The message
    clears, the filters are applied, and no model request is needed.
 2. Edit the budget to $2,300 and bedrooms to 9 without applying. Send "Lower my

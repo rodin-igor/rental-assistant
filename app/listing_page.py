@@ -33,10 +33,13 @@ def render_listing(listing: Listing) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{title} | Rental Assistant</title>
   <style>
+    :root {{ color-scheme: light dark; }}
     body {{ font-family: system-ui, sans-serif; margin: 2rem auto; padding: 0 1rem;
-           max-width: 54rem; color: #243044; background: #f7f9fc; line-height: 1.5; }}
-    section {{ padding: 1rem; margin-bottom: 1rem; border: 1px solid #ccd3dd;
-              border-radius: .6rem; background: white; }}
+           max-width: 54rem; color: light-dark(#172d2a, #f0f7f5);
+           background: light-dark(#eaf5f3, #122521); line-height: 1.5; }}
+    a {{ color: light-dark(#17685d, #9de1d2); }}
+    section {{ padding: 1rem; margin-bottom: 1rem; border: 1px solid light-dark(#d0e4df, #3c5650);
+              border-radius: 1rem; background: light-dark(#fffefa, #212b29); }}
     h1, p {{ overflow-wrap: anywhere; }}
     dl {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }}
     dt {{ font-weight: 600; }}

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rental Assistant</title>
+  <link rel="stylesheet" href="/assets/search.css">
+  <script src="/assets/search.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="brand">
+      <span class="brand-mark"><svg aria-hidden="true"><use href="/assets/icons.svg#house"></use></svg></span>
+      <h1>Rental Assistant</h1>
+    </header>
+    <main>
+      <section class="panel filters" aria-labelledby="filter-heading">
+        <form id="filters-form" action="/filters/apply" method="post">
+          <fieldset id="filter-fields">
+            <legend class="sr-only">Search filters</legend>
+            <div class="panel-heading">
+              <h2 id="filter-heading"><svg aria-hidden="true"><use href="/assets/icons.svg#sliders-horizontal"></use></svg> Filters</h2>
+              <div class="actions">
+                <button class="secondary" id="clear-filters" type="button">Clear filters</button>
+                <button id="apply-button" type="submit">Apply filters</button>
+              </div>
+            </div>
+            <div class="filter-row">
+              <label class="field" for="city">City<input id="city" name="city" placeholder="Austin"></label>
+              <label class="field" for="state">State<input id="state" name="state" placeholder="TX"></label>
+              <label class="field" for="max_monthly_rent">Max monthly rent ($)
+                <input id="max_monthly_rent" name="max_monthly_rent" type="number" step="any" placeholder="2,200">
+              </label>
+              <fieldset class="bedroom-group">
+                <legend>Bedrooms</legend>
+                <div class="chips">
+                  <button class="secondary choice" id="any-bedroom" type="button" aria-pressed="true">Any</button>
+                  <div class="chips" id="bedroom-options"></div>
+                </div>
+              </fieldset>
+            </div>
+            <div class="filter-options">
+              <fieldset class="pet-group">
+                <legend>Pets</legend>
+                <div class="chips">
+                  <label class="pet" for="dogs_allowed">
+                    <svg aria-hidden="true"><use href="/assets/icons.svg#dog"></use></svg> Dogs
+                    <select id="dogs_allowed" name="dogs_allowed">
+                      <option value="">Any</option><option value="true">Allowed</option>
+                      <option value="false">Not allowed</option>
+                    </select>
+                  </label>
+                  <label class="pet" for="cats_allowed">
+                    <svg aria-hidden="true"><use href="/assets/icons.svg#cat"></use></svg> Cats
+                    <select id="cats_allowed" name="cats_allowed">
+                      <option value="">Any</option><option value="true">Allowed</option>
+                      <option value="false">Not allowed</option>
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
+              <details id="amenity-details" class="amenity-details">
+                <summary>Amenities <span id="amenity-count"></span></summary>
+                <div class="chips" id="amenity-options"></div>
+                <label class="field amenity-keywords" for="amenities">Other keywords
+                  <input id="amenities" name="amenities" placeholder="Ocean view, balcony">
+                </label>
+              </details>
+            </div>
+          </fieldset>
+        </form>
+        <p id="filter-status" role="status">No filters applied yet.</p>
+      </section>
+      <div class="workspace">
+        <section class="panel chat" aria-labelledby="chat-heading">
+          <div class="panel-heading">
+            <h2 id="chat-heading">Chat</h2>
+            <button class="secondary" id="clear-chat" type="button">Clear chat</button>
+          </div>
+          <ol id="conversation" aria-label="Conversation" aria-live="polite"></ol>
+          <form id="search-form" action="/search" method="post">
+            <label class="field" for="message">Describe what you need
+              <textarea id="message" name="message" rows="3" required
+                placeholder="Two to four bedrooms in Honolulu, HI, with dogs allowed"></textarea>
+            </label>
+            <div class="composer-actions">
+              <span class="hint">Ctrl+Enter to send</span>
+              <button id="submit" type="submit">Send <svg aria-hidden="true"><use href="/assets/icons.svg#arrow-up"></use></svg></button>
+            </div>
+          </form>
+          <p id="request-status" role="status" aria-live="polite"></p>
+        </section>
+        <section class="panel results-panel" aria-labelledby="results-heading">
+          <div class="panel-heading">
+            <h2 id="results-heading">Results</h2>
+            <label class="page-size" for="page-size">Per page
+              <select id="page-size">
+                <option value="10">10</option><option value="20">20</option>
+                <option value="50">50</option><option value="100">100</option>
+              </select>
+            </label>
+          </div>
+          <p id="results" role="status">Search for a city and state to see listings.</p>
+          <ul id="listing-results"></ul>
+          <div class="pagination" aria-label="Result pages">
+            <button class="secondary" id="previous-page" type="button" disabled>Previous</button>
+            <button class="secondary" id="next-page" type="button" disabled>Next</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

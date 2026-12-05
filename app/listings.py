@@ -18,7 +18,7 @@ LISTING_FIELDS = """
 """
 SEARCH_SQL = LISTING_FIELDS + """
     WHERE state = %(state)s AND lower(city) = lower(%(city)s)
-      AND (%(bedrooms)s::integer IS NULL OR bedrooms = %(bedrooms)s)
+      AND (cardinality(%(bedrooms)s::integer[]) = 0 OR bedrooms = ANY(%(bedrooms)s::integer[]))
       AND (%(max_rent)s::numeric IS NULL OR monthly_rent <= %(max_rent)s)
       AND (%(dogs)s::boolean IS NULL OR dogs_allowed = %(dogs)s)
       AND (%(cats)s::boolean IS NULL OR cats_allowed = %(cats)s)
