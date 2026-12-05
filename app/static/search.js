@@ -6,6 +6,12 @@ const bedroomMin = field('bedroom-min');
 const bedroomMax = field('bedroom-max');
 const bedroomLimit = Number(bedroomMax.max);
 const bedroomList = new Intl.ListFormat('en', {type: 'disjunction'});
+const previousButtons = [field('previous-page-top'), field('previous-page')];
+const nextButtons = [field('next-page-top'), field('next-page')];
+const filterLabels = {
+  city: 'City', state: 'State', bedrooms: 'Bedrooms', max_monthly_rent: 'Max rent',
+  dogs_allowed: 'Dogs', cats_allowed: 'Cats', amenities: 'Amenities',
+};
 const amenityIcons = new Map([
   ['AC', 'fan'], ['Alarm', 'bell-ring'], ['Basketball', 'circle-dot'],
   ['Cable or Satellite', 'satellite-dish'], ['Clubhouse', 'users-round'], ['Dishwasher', 'utensils'],
@@ -39,8 +45,10 @@ function setBusy(busy) {
   for (const id of ['submit', 'clear-chat', 'apply-button', 'message', 'filter-fields', 'page-size']) {
     field(id).disabled = busy;
   }
-  field('previous-page').disabled = busy || !state.page || state.page.page === 1;
-  field('next-page').disabled = busy || !state.page?.has_next;
+  for (const button of previousButtons) {
+    button.disabled = busy || !state.page || state.page.page === 1;
+  }
+  for (const button of nextButtons) button.disabled = busy || !state.page?.has_next;
 }
 
 function requestStatus(text, error = false) {
@@ -162,12 +170,21 @@ function acceptCandidate(data) {
     field('filter-status').textContent = 'Filters applied.';
   }
   showFilters(candidate);
-  if (data.search_performed) showListings(data.listings, data.page);
+  if (data.search_performed) showListings(data.listings, data.page, data.search_query);
 }
 
-function showListings(listings, page) {
+function showQuery(query) {
+  const details = field('search-query');
+  details.hidden = !query;
+  if (!query) details.open = false;
+  field('query-statement').textContent = query?.sql ?? '';
+  field('query-parameters').textContent = query ? JSON.stringify(query.parameters, null, 2) : '';
+}
+
+function showListings(listings, page, query) {
   state.listingIds = listings.map((listing) => listing.id);
   state.page = page;
+  showQuery(query);
   field('page-size').value = String(page.page_size);
   field('results').textContent = listings.length
     ? `Page ${page.page} · ${listings.length} matching listings shown.`
@@ -235,10 +252,12 @@ function recordEntry(role, content, filters = null) {
   field('conversation').append(item);
 }
 
-function recordSnapshot(filters) {
-  recordEntry('application', state.clarificationQuestion
+function recordSnapshot(filters, evidence = []) {
+  const status = state.clarificationQuestion
     ? 'Pending filter draft: ' + state.clarificationQuestion
-    : 'Filters applied.', filters);
+    : 'Filters applied.';
+  const phrases = evidence.map(({field, phrase}) => `${filterLabels[field]} ← “${phrase}”`);
+  recordEntry('application', [status, ...phrases].join('\n'), filters);
 }
 
 async function rememberSearch() {
@@ -293,6 +312,7 @@ function clearFilters() {
   showFilters(state.appliedFilters);
   appliedFilterStatus();
   field('listing-results').replaceChildren();
+  showQuery(null);
   field('results').textContent = 'Search for a city and state to see listings.';
   recordEntry('application', filtersCleared, state.appliedFilters);
 }
@@ -329,7 +349,7 @@ async function restoreSavedSearch() {
       recordEntry(entry.role, entry.content, entry.filters ?? null);
     }
     showFilters(state.draftFilters ?? state.appliedFilters);
-    if (saved.page !== null) showListings(saved.listings, saved.page);
+    if (saved.page !== null) showListings(saved.listings, saved.page, saved.search_query);
     if (state.clarificationQuestion) {
       field('filter-status').textContent = 'Draft needs clarification: ' + state.clarificationQuestion;
     } else {
@@ -379,7 +399,7 @@ field('search-form').addEventListener('submit', async (event) => {
     const reply = [data.message, data.filters_updated && data.clarification_question]
       .filter((text, index, all) => text && all.indexOf(text) === index).join('\n');
     recordEntry('assistant', reply);
-    if (data.filters_updated) recordSnapshot(data.filters);
+    if (data.filters_updated) recordSnapshot(data.filters, data.filter_evidence);
     field('message').value = '';
     await saveCurrentSearch();
   } catch (error) {
@@ -436,7 +456,7 @@ async function changePage(page) {
       filters: state.appliedFilters, page, page_size: Number(field('page-size').value),
     });
     if (!data.search_performed) throw new Error('Apply a complete location before browsing.');
-    showListings(data.listings, data.page);
+    showListings(data.listings, data.page, data.search_query);
     await saveCurrentSearch();
   } catch (error) {
     field('page-size').value = String(state.page.page_size);
@@ -446,8 +466,12 @@ async function changePage(page) {
   }
 }
 
-field('previous-page').addEventListener('click', () => changePage(state.page.page - 1));
-field('next-page').addEventListener('click', () => changePage(state.page.page + 1));
+for (const button of previousButtons) {
+  button.addEventListener('click', () => changePage(state.page.page - 1));
+}
+for (const button of nextButtons) {
+  button.addEventListener('click', () => changePage(state.page.page + 1));
+}
 field('page-size').addEventListener('change', () => changePage(1));
 field('clear-chat').addEventListener('click', () => resetWorkspace(clearChat, 'Chat cleared.'));
 field('clear-filters').addEventListener('click', () => resetWorkspace(clearFilters, filtersCleared));

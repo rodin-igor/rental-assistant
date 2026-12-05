@@ -13,7 +13,12 @@ def test_budget_follow_up_preserves_other_requirements(
     client: TestClient, test_model: TestModel
 ) -> None:
     test_model.custom_output_args = {
-        "message": "Budget updated.", "changes": {"max_monthly_rent": 2200}
+        "message": "Budget updated.", "changes": {"max_monthly_rent": 2200},
+        "filter_evidence": [
+            {"field": "max_monthly_rent", "phrase": "$2,200"},
+            {"field": "max_monthly_rent", "phrase": "$2,500"},
+            {"field": "city", "phrase": "Lower"},
+        ],
     }
 
     response = client.post("/search", json={
@@ -34,6 +39,7 @@ def test_budget_follow_up_preserves_other_requirements(
     assert body["clarification_question"] is None
     assert body["listings"] == []
     assert body.get("search_performed") is True
+    assert body["filter_evidence"] == [{"field": "max_monthly_rent", "phrase": "$2,200"}]
 
 
 def test_explicit_budget_removal_is_applied(client: TestClient, test_model: TestModel) -> None:
