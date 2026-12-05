@@ -83,6 +83,18 @@ def test_manual_search_accepts_multiple_bedroom_choices(client: TestClient) -> N
     assert response.json()["search_performed"] is True
 
 
+@pytest.mark.parametrize(
+    ("state", "code"),
+    [("Hawaii", "HI"), ("Hawaiʻi", "HI"), (" hi ", "HI"), ("new   york", "NY")],
+)
+def test_apply_normalizes_state_names_and_abbreviations(
+    client: TestClient, state: str, code: str
+) -> None:
+    response = client.post("/filters/apply", json={"filters": {"city": "Example City", "state": state}})
+    assert response.status_code == 200
+    assert response.json()["filters"]["state"] == code
+
+
 def test_neighborhood_request_keeps_draft_until_location_is_supplied(
     client: TestClient, test_model: TestModel
 ) -> None:

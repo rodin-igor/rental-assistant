@@ -62,7 +62,9 @@ To simplify data collection, I plan to use the[ ](https://www.kaggle.com/dataset
 The main limitation is that the dataset does not include property links or photos.
 
 The CSV has city and state fields. Version one uses those as the location
-filters. It omits neighborhood from the listing schema and search filters
+filters. It accepts full US state names and postal abbreviations, such as
+Hawaii and HI, and converts known states to the dataset's two-letter codes.
+It omits neighborhood from the listing schema and search filters
 because the source has no dedicated neighborhood field. If the renter names a
 neighborhood, the app explains this limitation and asks for city and state when
 either is missing.

@@ -21,6 +21,8 @@ from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.profiles.openai import OpenAIModelProfile
 from pydantic_ai.providers.openai import OpenAIProvider
 
+from app.rules import normalize_state
+
 PageSize = Literal[10, 20, 50, 100]
 DEFAULT_PAGE_SIZE: PageSize = 10
 MAX_PAGE_SIZE = 100
@@ -45,6 +47,11 @@ class SearchFilters(BaseModel):
     dogs_allowed: bool | None = None
     cats_allowed: bool | None = None
     amenities: list[str] = Field(default_factory=list)
+
+    @field_validator("state")
+    @classmethod
+    def use_postal_code(cls, state: str | None) -> str | None:
+        return normalize_state(state) if state is not None else None
 
     @field_validator("bedrooms", mode="before")
     @classmethod
