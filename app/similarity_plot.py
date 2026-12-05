@@ -1,4 +1,4 @@
-"""Render similarity scatter plots and their comparison controls."""
+"""Render the configurable similarity scatter plot."""
 
 from dataclasses import dataclass
 from html import escape
@@ -116,7 +116,7 @@ def _plot_figure(metric: Metric, chart: str) -> str:
     </figure>"""
 
 
-def render_similarity_plots(selected: Listing, results: SimilarityResults) -> str:
+def render_similarity_plot(selected: Listing, results: SimilarityResults) -> str:
     anchor = SimilarityPoint(
         id=selected.id, monthly_rent=selected.monthly_rent, score=1, bedrooms=selected.bedrooms,
         bathrooms=selected.bathrooms, square_feet=selected.square_feet,
@@ -127,13 +127,14 @@ def render_similarity_plots(selected: Listing, results: SimilarityResults) -> st
         for match in results.matches
     }
     labels[anchor.id] = ("selected", selected.title or "Selected listing")
-    charts = {metric: _plot_chart(points, labels, metric) for metric in METRICS}
-    figures = "".join(_plot_figure(metric, charts[metric]) for metric in METRICS[:3])
-    alternatives = "".join(
-        f'<template data-plot-template="{metric.field}">{charts[metric]}</template>'
-        for metric in METRICS[3:]
+    default, *alternatives = METRICS
+    figure = _plot_figure(default, _plot_chart(points, labels, default))
+    templates = "".join(
+        f'<template data-plot-template="{metric.field}">'
+        f'{_plot_chart(points, labels, metric)}</template>'
+        for metric in alternatives
     )
-    return f"""<div class="similarity-plots">{figures}{alternatives}</div>
+    return f"""{figure}{templates}
       <ul class="plot-legend">
         <li class="legend-selected">Selected listing</li>
         <li class="legend-recommendation">Recommendations</li>

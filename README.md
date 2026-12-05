@@ -65,9 +65,9 @@ app in the same browser.
 
 **Similar apartments** appears on listing detail pages. It uses stored
 embeddings to rank up to six alternatives in the same city and state, and
-shows differences from the active search when available. Three plots compare
-cosine similarity with rent, bedrooms, and square footage. Use the **i**
-control on a plot to change its vertical axis, including to bathrooms.
+shows differences from the active search when available. A plot compares
+cosine similarity with monthly rent by default. Use the **i** control to switch
+the vertical axis to bedrooms, square footage, or bathrooms.
 
 - **Clear chat** clears the conversation, unsent message, and pending
   clarification. The applied filters and results stay on the page.
