@@ -47,7 +47,7 @@ def test_save_and_restore_uses_browser_cookie(
     restored = client.get("/workspace")
     assert restored.headers["cache-control"] == "no-store"
     assert restored.json()["applied_filters"]["city"] == "Austin"
-    assert restored.json()["draft_filters"]["bedrooms"] == 2
+    assert restored.json()["draft_filters"]["bedrooms"] == [2]
     assert restored.json()["clarification_question"] == "Which state?"
     assert restored.json()["history"][0]["content"] == "Two bedrooms in Honolulu"
     assert restored.json()["listing_ids"] == []

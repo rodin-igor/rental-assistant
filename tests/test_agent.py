@@ -66,7 +66,7 @@ def test_agent_receives_history_snapshots_and_current_draft() -> None:
     assert isinstance(current.content, str)
     context = json.loads(current.content)
     assert context["applied_filters"]["city"] == "Honolulu"
-    assert context["draft_filters"]["bedrooms"] == 2
+    assert context["draft_filters"]["bedrooms"] == [2]
     assert context["clarification_question"] == "Which city and state?"
     assert context["message"] == request.message
 
