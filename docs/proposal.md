@@ -143,7 +143,9 @@ If a request has no usable location, the app will pause the new search and ask f
 
 - A mobile app
 
-- Real up to date data
+- Live listing updates and automatic embedding generation. Listings are imported
+  manually from the historical dataset, and embeddings are generated in a
+  separate manual step.
 
 ## Deployment
 

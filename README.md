@@ -65,8 +65,7 @@ app in the same browser.
 
 **Similar apartments** appears on listing detail pages. It uses stored
 embeddings to rank up to five alternatives in the same city and state, and
-shows differences from the active search when available. Austin, TX is the
-initial embedding pilot.
+shows differences from the active search when available.
 
 - **Clear chat** clears the conversation, unsent message, and pending
   clarification. The applied filters and results stay on the page.
@@ -74,6 +73,16 @@ initial embedding pilot.
   chat stays visible, and new messages start with fresh search context.
   Both buttons save the updated workspace.
 [Project proposal](docs/proposal.md)
+
+## Known issues
+
+- Listings come from a historical dataset. New or refreshed listings require
+  a manual import into Neon.
+- Embeddings are generated in a separate manual step after import. The initial
+  batch covered 535 listings in Austin, TX. Similar apartments requires a stored
+  embedding for the selected listing and for at least one other listing in the
+  same city and state. See [database setup](#set-up-the-database-schema) for
+  the command to generate missing embeddings for a city.
 
 ## Set up the database schema
 
