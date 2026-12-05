@@ -17,7 +17,7 @@ course gateway token there. Keep an existing `.env` and its token intact.
 
 - `LLM_API_GATEWAY`: `https://128.171.10.83:9443/v1`
 - `LLM_API_TOKEN`: your course token, kept on the server only
-- `LLM_MODEL`: optional; defaults to `gpt-oss-120b`
+- `LLM_MODEL`: optional; defaults to `claude-haiku-5.5`
 - `DATABASE_URL`: Neon connection string for listing search and detail pages
 
 Existing process environment variables take precedence over `.env`. The gateway

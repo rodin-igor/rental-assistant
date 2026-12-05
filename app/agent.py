@@ -164,7 +164,7 @@ def get_model() -> OpenAIChatModel:
     """Create a Chat Completions client only when chat is requested."""
     gateway = os.getenv("LLM_API_GATEWAY", "").strip()
     token = os.getenv("LLM_API_TOKEN", "").strip()
-    model_name = os.getenv("LLM_MODEL", "gpt-oss-120b").strip()
+    model_name = os.getenv("LLM_MODEL", "claude-haiku-5.5").strip()
     try:
         address = urlsplit(gateway)
         # Accessing this property validates mistyped port numbers as well.
