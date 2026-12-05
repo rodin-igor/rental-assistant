@@ -17,7 +17,8 @@ course gateway token there. Keep an existing `.env` and its token intact.
 
 - `LLM_API_GATEWAY`: `https://128.171.10.83:9443/v1`
 - `LLM_API_TOKEN`: your course token, kept on the server only
-- `LLM_MODEL`: optional; defaults to `gpt-oss-120b`
+- `LLM_MODEL`: optional; defaults to `claude-haiku-5.5`
+- `DATABASE_URL`: Neon connection string for listing search and detail pages
 
 Existing process environment variables take precedence over `.env`. The gateway
 uses OpenAI-compatible Chat Completions for this model. Read the
@@ -29,8 +30,9 @@ authentication/budget requests.
 uv run fastapi dev app/main.py
 ```
 
-Open the local URL printed by FastAPI. The page and manual filter Apply work
-without model credentials; chat requires the configured gateway.
+Open the local URL printed by FastAPI. Manual filter Apply uses Neon and works
+without model credentials. Chat uses the configured gateway to interpret the
+request, then queries Neon with the resulting filters.
 
 ## Apply and Send
 
@@ -47,12 +49,12 @@ without model credentials; chat requires the configured gateway.
 - Failed requests preserve the conversation, applied state, edits, and unsent
   message so you can retry. Both submission paths are disabled while waiting.
 
-This version prepares filters in the current tab, and conversation and filters
-reset on reload. The proposal describes the planned Neon PostgreSQL storage,
-listing results, and detail pages. Similar apartments will use pgvector to rank
-listings from the selected apartment's city and state and show differences from
-the original filters. A browser cookie will let renters reopen saved work from
-the same browser without signing in. [Project proposal](docs/proposal.md)
+Both paths show up to 50 listings, cheapest first, for a complete search. Click
+a result to open its source description, amenities, price, pet policy, and
+other available fields. The listings come from a historical dataset.
+Conversation and filters live in the current tab and reset on reload.
+Similar apartments and reopening saved work are planned features.
+[Project proposal](docs/proposal.md)
 
 ## Set up the database schema
 
@@ -98,6 +100,7 @@ contracts, not the live model's reasoning accuracy.
 6. While a response is pending, verify Send, Apply, the message, and filter inputs
    are disabled. Use the browser's offline mode for a subsequent submission and
    confirm an error leaves the edits and message intact.
+7. Apply a complete search, click a matching listing, and check its detail page.
 
 The implementation was also exercised in a real headless Chromium browser against
 a local deterministic TestModel server for input priority, clarification, failure

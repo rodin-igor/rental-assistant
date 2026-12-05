@@ -1,0 +1,74 @@
+"""Read listing records from PostgreSQL without involving the chat model."""
+
+import os
+from collections.abc import Mapping
+from decimal import Decimal
+from typing import LiteralString
+
+import psycopg
+from psycopg.rows import dict_row
+
+from app.agent import Listing, SearchFilters
+
+RESULT_LIMIT = 50
+LISTING_FIELDS = """
+    SELECT id, title, description, city, state, monthly_rent, bedrooms,
+           bathrooms, square_feet, address, source, dogs_allowed, cats_allowed,
+           amenities, latitude, longitude
+    FROM public.listings
+"""
+SEARCH_SQL = LISTING_FIELDS + """
+    WHERE state = %(state)s AND lower(city) = lower(%(city)s)
+      AND (%(bedrooms)s::integer IS NULL OR bedrooms = %(bedrooms)s)
+      AND (%(max_rent)s::numeric IS NULL OR monthly_rent <= %(max_rent)s)
+      AND (%(dogs)s::boolean IS NULL OR dogs_allowed = %(dogs)s)
+      AND (%(cats)s::boolean IS NULL OR cats_allowed = %(cats)s)
+      AND NOT EXISTS (
+          SELECT 1 FROM unnest(%(amenities)s::text[]) AS requested(term)
+          WHERE strpos(lower(coalesce(description, '')), lower(requested.term)) = 0
+            AND NOT EXISTS (
+                SELECT 1 FROM unnest(listings.amenities) AS stored(amenity)
+                WHERE strpos(lower(stored.amenity), lower(requested.term)) > 0
+            )
+      )
+    ORDER BY monthly_rent, id
+    LIMIT %(limit)s
+"""
+
+
+class ListingsUnavailableError(RuntimeError):
+    """A safe error for database configuration and connection failures."""
+
+
+def _read(query: LiteralString, params: Mapping[str, object]) -> list[Listing]:
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    if not database_url:
+        raise ListingsUnavailableError("Listing search is not configured.")
+    try:
+        with psycopg.connect(
+            database_url, connect_timeout=5, row_factory=dict_row
+        ) as connection:
+            connection.execute("SET LOCAL statement_timeout = '10s'")
+            cursor = connection.execute(query, params)
+            return [Listing.model_validate(row) for row in cursor]
+    except psycopg.Error:
+        raise ListingsUnavailableError("Listings are temporarily unavailable. Please try again.") from None
+
+
+def find_listings(filters: SearchFilters) -> list[Listing]:
+    budget = filters.max_monthly_rent
+    return _read(SEARCH_SQL, {
+        "city": (filters.city or "").strip(),
+        "state": (filters.state or "").strip().upper(),
+        "bedrooms": filters.bedrooms,
+        "max_rent": Decimal(str(budget)) if budget is not None else None,
+        "dogs": filters.dogs_allowed,
+        "cats": filters.cats_allowed,
+        "amenities": [term.strip() for term in filters.amenities if term.strip()],
+        "limit": RESULT_LIMIT,
+    })
+
+
+def get_listing(listing_id: str) -> Listing | None:
+    matches = _read(LISTING_FIELDS + " WHERE id = %(id)s", {"id": listing_id})
+    return next(iter(matches), None)

@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 from pydantic_ai.models import override_allow_model_requests
 from pydantic_ai.models.test import TestModel
 
-from app.agent import model_dependency
+from app import listings
+from app.agent import Listing, SearchFilters, model_dependency
 from app.main import app
 
 
@@ -18,12 +19,24 @@ def deny_real_model_requests() -> Iterator[None]:
 
 
 @pytest.fixture
+def no_listing_matches(monkeypatch: pytest.MonkeyPatch) -> None:
+    def find(filters: SearchFilters) -> list[Listing]:
+        return []
+
+    def get(listing_id: str) -> Listing | None:
+        return None
+
+    monkeypatch.setattr(listings, "find_listings", find)
+    monkeypatch.setattr(listings, "get_listing", get)
+
+
+@pytest.fixture
 def test_model() -> TestModel:
     return TestModel(custom_output_args={"message": "Filters updated.", "changes": {}})
 
 
 @pytest.fixture
-def client(test_model: TestModel) -> Iterator[TestClient]:
+def client(test_model: TestModel, no_listing_matches: None) -> Iterator[TestClient]:
     app.dependency_overrides[model_dependency] = lambda: test_model
     try:
         with TestClient(app) as test_client:

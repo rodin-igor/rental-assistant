@@ -3,7 +3,9 @@
 from openai import APIError
 from pydantic_ai.exceptions import AgentRunError, ModelHTTPError
 from pydantic_ai.models import Model
+from starlette.concurrency import run_in_threadpool
 
+from app import listings
 from app.agent import (
     AgentUnavailableError,
     ApplyRequest,
@@ -15,13 +17,26 @@ from app.agent import (
 from app.rules import location_question, merge_filter_changes
 
 
-def apply_filters(request: ApplyRequest) -> SearchResponse:
-    """Validate a direct snapshot without asking a model to interpret it."""
-    question = location_question(request.filters.city, request.filters.state)
+async def _search_if_complete(
+    filters: SearchFilters, message: str, question: str | None
+) -> SearchResponse:
+    matches = await run_in_threadpool(listings.find_listings, filters) if question is None else []
     return SearchResponse(
-        message="Complete the location to apply these filters." if question else "Filters applied.",
-        filters=request.filters,
+        message=message,
+        filters=filters,
         clarification_question=question,
+        listings=matches,
+        search_performed=question is None,
+    )
+
+
+async def apply_filters(request: ApplyRequest) -> SearchResponse:
+    """Search with a direct snapshot without asking a model to interpret it."""
+    question = location_question(request.filters.city, request.filters.state)
+    return await _search_if_complete(
+        request.filters,
+        "Complete the location to apply these filters." if question else "Filters applied.",
+        question,
     )
 
 
@@ -49,11 +64,7 @@ async def interpret_search(request: SearchRequest, model: Model) -> SearchRespon
     )
     question = location_question(candidate.city, candidate.state)
     question = question or (result.clarification_question or "").strip() or None
-    return SearchResponse(
-        message=result.message,
-        filters=candidate,
-        clarification_question=question,
-    )
+    return await _search_if_complete(candidate, result.message, question)
 
 
 def _gateway_error_message(status_code: int) -> str:

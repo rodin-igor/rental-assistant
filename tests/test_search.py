@@ -33,6 +33,7 @@ def test_budget_follow_up_preserves_other_requirements(
     }
     assert body["clarification_question"] is None
     assert body["listings"] == []
+    assert body.get("search_performed") is True
 
 
 def test_explicit_budget_removal_is_applied(client: TestClient, test_model: TestModel) -> None:
@@ -71,6 +72,7 @@ def test_neighborhood_request_keeps_draft_until_location_is_supplied(
     assert first.status_code == 200
     draft = first.json()
     assert draft["clarification_question"]
+    assert draft.get("search_performed") is False
     assert draft["filters"]["city"] is None
     test_model.custom_output_args = {
         "message": "Location completed.", "changes": {"city": "Honolulu", "state": "HI"}
@@ -108,6 +110,7 @@ def test_unrelated_message_cannot_change_filters_or_clear_a_pending_question(
     assert response.json()["filters"]["city"] == "Honolulu"
     assert response.json()["filters"]["bedrooms"] == 2
     assert response.json()["clarification_question"] == "What budget do you mean by cheap?"
+    assert response.json().get("search_performed") is False
 
 
 def test_model_ambiguity_stages_a_complete_location(client: TestClient, test_model: TestModel) -> None:
@@ -130,7 +133,7 @@ def test_model_ambiguity_stages_a_complete_location(client: TestClient, test_mod
 def test_manual_apply_works_without_gateway_configuration_or_a_model(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, complete: bool
 ) -> None:
-    app.dependency_overrides.clear()
+    app.dependency_overrides.pop(model_dependency, None)
     monkeypatch.delenv("LLM_API_GATEWAY", raising=False)
     monkeypatch.delenv("LLM_API_TOKEN", raising=False)
     filters = {"bedrooms": 2}
@@ -143,6 +146,7 @@ def test_manual_apply_works_without_gateway_configuration_or_a_model(
     assert response.json()["filters"]["bedrooms"] == 2
     assert bool(response.json()["clarification_question"]) is not complete
     assert response.json()["listings"] == []
+    assert response.json().get("search_performed") is complete
 
 
 def test_empty_chat_does_not_reach_the_model(client: TestClient, test_model: TestModel) -> None:

@@ -94,7 +94,7 @@ def test_gateway_configuration_uses_chat_model_and_disables_sdk_retries(
 
     model = agent.get_model()
 
-    assert model.model_name == "gpt-oss-120b"
+    assert model.model_name == "claude-haiku-5.5"
     assert str(model.base_url) == "https://example.invalid/v1/"
     assert model.client.max_retries == 0
     asyncio.run(model.client.close())

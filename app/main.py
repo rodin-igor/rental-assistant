@@ -3,10 +3,11 @@
 from typing import Annotated
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic_ai.models import Model
 
+from app import listings
 from app.agent import (
     AgentUnavailableError,
     ApplyRequest,
@@ -14,6 +15,7 @@ from app.agent import (
     SearchResponse,
     model_dependency,
 )
+from app.listing_page import render_listing
 from app.service import apply_filters, interpret_search
 
 load_dotenv()
@@ -55,14 +57,17 @@ PAGE = r"""<!doctype html>
     #conversation p { white-space: pre-wrap; margin: .25rem 0 0; }
     #request-status, #filter-status { white-space: pre-wrap; }
     .error { color: #982e24; }
+    #listing-results { list-style: none; padding: 0; }
+    #listing-results li { border-top: 1px solid #e1e6ee; padding: .75rem 0;
+                          overflow-wrap: anywhere; }
+    #listing-results a { font-weight: 700; color: #24476f; }
+    #listing-results p { margin: .15rem 0 0; }
     @media (max-width: 42rem) { .layout { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <h1>Rental Assistant</h1>
   <p>Describe what you need, then review your filters or edit them directly.</p>
-  <p class="hint">This version prepares filters. Listing search and saved listings come later.
-    Conversation and filters reset when you reload the page.</p>
   <div class="layout">
     <aside aria-label="Search filters">
       <details id="filters-details">
@@ -109,11 +114,8 @@ PAGE = r"""<!doctype html>
       </section>
       <section aria-labelledby="results-heading">
         <h2 id="results-heading">Results</h2>
-        <p id="results">Listing search is not connected yet. No properties have been searched.</p>
-      </section>
-      <section aria-labelledby="liked-heading">
-        <h2 id="liked-heading">Liked</h2>
-        <p>Liking and saved listings are not available yet.</p>
+        <p id="results" role="status">Search for a city and state to see listings.</p>
+        <ul id="listing-results"></ul>
       </section>
     </main>
   </div>
@@ -176,9 +178,32 @@ PAGE = r"""<!doctype html>
       } else {
         state.appliedFilters = candidate;
         state.draftFilters = null;
-        field('filter-status').textContent = 'Filters applied. Listing search comes later.';
+        field('filter-status').textContent = 'Filters applied.';
       }
       showFilters(candidate);
+      if (data.search_performed) showListings(data.listings);
+    }
+
+    function showListings(listings) {
+      field('results').textContent = listings.length
+        ? `${listings.length} matching listings shown.`
+        : 'No matching listings. Try changing your filters.';
+      const cards = listings.map((listing) => {
+        const card = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = '/listings/' + encodeURIComponent(listing.id);
+        link.textContent = listing.title || 'Apartment listing';
+        const summary = document.createElement('p');
+        const rent = new Intl.NumberFormat('en-US', {
+          style: 'currency', currency: 'USD', maximumFractionDigits: 2,
+        }).format(listing.monthly_rent);
+        const bedrooms = listing.bedrooms === null ? 'Unknown bedrooms'
+          : listing.bedrooms === 0 ? 'Studio' : `${listing.bedrooms} bed`;
+        summary.textContent = `${listing.city}, ${listing.state} · ${rent}/mo · ${bedrooms}`;
+        card.append(link, summary);
+        return card;
+      });
+      field('listing-results').replaceChildren(...cards);
     }
 
     function recordEntry(role, content, filters = null) {
@@ -290,12 +315,24 @@ async def search(
 
 
 @app.post("/filters/apply", response_model=SearchResponse)
-def apply(request: ApplyRequest) -> SearchResponse:
+async def apply(request: ApplyRequest) -> SearchResponse:
     """Accept direct edits without model access."""
-    return apply_filters(request)
+    return await apply_filters(request)
+
+
+@app.get("/listings/{listing_id}", response_class=HTMLResponse)
+def listing_detail(listing_id: str) -> str:
+    """Show a source listing by ID."""
+    listing = listings.get_listing(listing_id)
+    if listing is None:
+        raise HTTPException(status_code=404, detail="Listing not found.")
+    return render_listing(listing)
 
 
 @app.exception_handler(AgentUnavailableError)
-async def agent_error(request: Request, error: AgentUnavailableError) -> JSONResponse:
+@app.exception_handler(listings.ListingsUnavailableError)
+async def unavailable(
+    request: Request, error: AgentUnavailableError | listings.ListingsUnavailableError
+) -> JSONResponse:
     """Return only application-authored errors, never raw provider details."""
     return JSONResponse(status_code=503, content={"detail": str(error)})

@@ -79,11 +79,11 @@ documents how to prepare the listings.
 
 ## LLM role
 
-The model's job is to translate a message into a small set of search fields and identify what is unclear. It will receive the conversation history and current applied filters to understand follow-ups. New or changed requirements update the relevant filters, while requirements not changed by the message are preserved. Initial testing will use `gpt-oss-120b` through the [course LLM gateway](https://128.171.10.83:9443/llms.txt), using its OpenAI-compatible base URL `https://128.171.10.83:9443/v1` and Chat Completions endpoint. The application will send the conversation history on each request because the gateway does not remember prior turns. The application will validate those fields and retrieve the listings.
+The model's job is to translate a message into a small set of search fields and identify what is unclear. It will receive the conversation history and current applied filters to understand follow-ups. New or changed requirements update the relevant filters, while requirements not changed by the message are preserved. The default model is `claude-haiku-5.5` through the [course LLM gateway](https://128.171.10.83:9443/llms.txt), using its OpenAI-compatible base URL `https://128.171.10.83:9443/v1` and Chat Completions endpoint. The application will send the conversation history on each request because the gateway does not remember prior turns. The application will validate those fields and retrieve the listings.
 
 ## Data use
 
-The LLM will extract the user's requirements, such as location, budget, bedrooms, and pet preferences. The application will validate those values and use parameterized SQL to retrieve listings that match the applied filters.
+The LLM extracts the user's requirements, such as location, budget, bedrooms, and pet preferences. The application validates those values and uses parameterized SQL to retrieve listings that match the applied filters. A completed search shows up to 50 results ordered by monthly rent from lowest to highest.
 
 For Similar apartments, a separate query uses the selected listing's city and state to find candidates and excludes the selected listing itself. Rent, bedroom count, size, pet policy, and other original search filters can differ. When the original filters are available, the page calls out departures such as rent above budget, a different bedroom count, or unknown dog permission. Opening a detail page uses stored listings and embeddings without a new model call.
 
@@ -133,7 +133,7 @@ The Dockerfile supports the legacy Docker builder used by the Cloud Build trigge
 
 ## Open questions
 
-Initial testing will use `gpt-oss-120b`. It remains to be determined whether one model is enough for all tasks or different models would work better for specific tasks. I also need to decide whether the interface needs changes.
+How does `claude-haiku-5.5` compare with the previous `gpt-oss-120b` default on the same filter extraction and clarification cases?
 
 The main uncertainties are:
 
