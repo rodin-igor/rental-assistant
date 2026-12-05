@@ -26,8 +26,8 @@ def no_listing_matches(monkeypatch: pytest.MonkeyPatch) -> None:
     def get(listing_id: str) -> Listing | None:
         return None
 
-    def similar(selected: Listing) -> list[Listing]:
-        return []
+    def similar(selected: Listing) -> listings.SimilarityResults:
+        return listings.SimilarityResults(matches=[], points=[])
 
     monkeypatch.setattr(listings, "find_listings", find)
     monkeypatch.setattr(listings, "get_listing", get)

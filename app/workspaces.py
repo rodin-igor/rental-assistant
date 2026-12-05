@@ -20,8 +20,9 @@ from app.agent import (
     Listing,
     PageInfo,
     SearchFilters,
+    SearchQuery,
 )
-from app.listings import LISTING_FIELDS
+from app.listings import LISTING_FIELDS, search_query
 
 COOKIE_NAME = "rental_workspace"
 COOKIE_MAX_AGE = 30 * 24 * 60 * 60
@@ -52,6 +53,7 @@ class WorkspaceSnapshot(BaseModel):
 
 class RestoredWorkspace(WorkspaceSnapshot):
     listings: list[Listing] = Field(default_factory=list)
+    search_query: SearchQuery | None = None
 
 
 class WorkspaceUnavailableError(RuntimeError):
@@ -106,10 +108,13 @@ def load_workspace(token: str | None) -> RestoredWorkspace | None:
                 page=1, page_size=DEFAULT_PAGE_SIZE, has_next=len(restored) > DEFAULT_PAGE_SIZE
             )
             restored = restored[:DEFAULT_PAGE_SIZE]
-        return RestoredWorkspace.model_validate({
+        snapshot = RestoredWorkspace.model_validate({
             **state, "history": search["conversation"], "listings": restored,
             "listing_ids": [listing.id for listing in restored] if performed else None,
         })
+        if snapshot.page is not None:
+            snapshot.search_query = search_query(snapshot.applied_filters, snapshot.page)
+        return snapshot
 
 
 def load_applied_filters(token: str | None) -> SearchFilters | None:

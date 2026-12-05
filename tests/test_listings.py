@@ -32,7 +32,9 @@ def test_apply_returns_listings_and_keeps_drafts_off_database(
         json={"filters": {"city": "Austin", "state": "TX", "max_monthly_rent": 2200}},
     )
     assert draft.json()["search_performed"] is False
+    assert draft.json()["search_query"] is None
     assert result.json()["search_performed"] is True
+    assert result.json()["search_query"]["parameters"]["max_rent"] == "2200.0"
     assert result.json()["page"] == {"page": 1, "page_size": 10, "has_next": False}
     assert [row["id"] for row in result.json()["listings"]] == ["101"]
     assert [filters.max_monthly_rent for filters in searches] == [2200]
@@ -62,7 +64,14 @@ def test_detail_links_recommendations_and_explains_filter_differences(
         "bedrooms": 1, "dogs_allowed": None,
     })
     monkeypatch.setattr(listings, "get_listing", {"101": example_listing}.get)
-    monkeypatch.setattr(listings, "similar_listings", lambda listing: [match])
+    related = listings.SimilarityResults(
+        matches=[match],
+        points=[
+            listings.SimilarityPoint(id="102", monthly_rent=2350, score=0.925),
+            listings.SimilarityPoint(id="103", monthly_rent=2450, score=0.891),
+        ],
+    )
+    monkeypatch.setattr(listings, "similar_listings", lambda listing: related)
     monkeypatch.setattr(workspaces, "load_applied_filters", lambda token: SearchFilters(
         max_monthly_rent=2200, bedrooms=[2], dogs_allowed=True,
     ))
@@ -73,6 +82,10 @@ def test_detail_links_recommendations_and_explains_filter_differences(
     assert "$150.00 above your budget" in detail.text
     assert "Outside your bedroom choices" in detail.text
     assert "Dogs: unknown" in detail.text
+    assert 'class="listing-card"' in detail.text
+    assert "Cosine similarity 0.925" in detail.text
+    assert 'class="plot-recommendation"' in detail.text
+    assert 'class="plot-candidate"' in detail.text
 
 
 def test_database_unavailable_returns_safe_error(
@@ -113,3 +126,9 @@ def test_browse_uses_saved_filters_and_reports_next_page(
     assert len(response.json()["listings"]) == 20
     assert response.json()["page"] == {"page": 2, "page_size": 20, "has_next": True}
     assert response.json()["filters_updated"] is False
+    query = response.json()["search_query"]
+    assert query["sql"] == listings.SEARCH_SQL.strip()
+    assert query["parameters"] == {
+        "city": "Austin", "state": "TX", "bedrooms": [], "max_rent": None,
+        "dogs": True, "cats": None, "amenities": [], "limit": 21, "offset": 20,
+    }

@@ -23,12 +23,12 @@ from app.rules import location_question, merge_filter_changes
 
 def recommendation_context(
     listing: Listing, token: str | None
-) -> tuple[list[Listing] | None, SearchFilters | None]:
+) -> tuple[listings.SimilarityResults | None, SearchFilters | None]:
     try:
         matches = listings.similar_listings(listing)
     except listings.ListingsUnavailableError:
         return None, None
-    if not matches:
+    if not matches.matches:
         return matches, None
     try:
         return matches, workspaces.load_applied_filters(token)
@@ -44,13 +44,15 @@ async def _search_if_complete(
             message=message, filters=filters, clarification_question=question, filters_updated=True
         )
     matches = await run_in_threadpool(listings.find_listings, filters, page, page_size)
+    page_info = PageInfo(page=page, page_size=page_size, has_next=len(matches) > page_size)
     return SearchResponse(
         message=message,
         filters=filters,
         listings=matches[:page_size],
         search_performed=True,
         filters_updated=True,
-        page=PageInfo(page=page, page_size=page_size, has_next=len(matches) > page_size),
+        page=page_info,
+        search_query=listings.search_query(filters, page_info),
     )
 
 
@@ -96,13 +98,19 @@ async def interpret_search(request: SearchRequest, model: Model) -> SearchRespon
             filters=current,
             clarification_question=request.clarification_question,
         )
-    candidate = SearchFilters.model_validate(
-        merge_filter_changes(current.model_dump(), changes)
-    )
+    original = current.model_dump()
+    candidate = SearchFilters.model_validate(merge_filter_changes(original, changes))
     question = location_question(candidate.city, candidate.state)
-    return await _search_if_complete(
+    response = await _search_if_complete(
         candidate, result.message, question or clarification, request.page_size
     )
+    changed_fields = {field for field, value in candidate.model_dump().items() if value != original[field]}
+    evidence = {
+        item.field: item for item in result.filter_evidence
+        if item.field in changed_fields and item.phrase.strip() and item.phrase in request.message
+    }
+    response.filter_evidence = list(evidence.values())
+    return response
 
 
 def _gateway_error_message(status_code: int) -> str:

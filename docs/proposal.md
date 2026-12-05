@@ -87,7 +87,7 @@ The model's job is to translate a message into a small set of search fields and 
 
 ## Data use
 
-The LLM extracts the user's requirements, such as location, budget, bedrooms, and pet preferences. The application validates those values and uses parameterized SQL to retrieve listings that match the applied filters. Results are ordered by monthly rent from lowest to highest and paginated. The default page size is 10. Renters can select 10, 20, 50, or 100 per page. Browsing keeps the applied filters and uses SQL directly.
+The LLM extracts the user's requirements, such as location, budget, bedrooms, and pet preferences. The application validates those values and uses parameterized SQL to retrieve listings that match the applied filters. Results are ordered by monthly rent from lowest to highest and paginated. The default page size is 10. Renters can select 10, 20, 50, or 100 per page and use Previous and Next above or below the results. Browsing keeps the applied filters and uses SQL directly. The expandable Why these results? section shows the parameterized SQL and the bound values for the current page.
 
 For Similar apartments, a separate query uses the selected listing's city and state to find candidates and excludes the selected listing itself. Rent, bedroom count, size, pet policy, and other original search filters can differ. When the original filters are available, the page calls out departures such as rent above budget, a different bedroom count, or unknown dog permission. Opening a detail page uses stored listings and embeddings without a new model call.
 
@@ -109,11 +109,13 @@ The main search uses keyword matching in listing descriptions and amenities for 
 
 Similar apartments is the user-facing semantic feature. A separate loader sends each listing's description and amenity tags to the course gateway's embeddings endpoint using `text-embedding-3-small`. It stores one 1,536-dimensional vector and the model name per listing in Neon. Listings need usable description text or amenities to receive an embedding.
 
-The detail page shows up to five other listings from the same city and state. It orders vectors from the same model by ascending pgvector cosine distance (`<=>`), which equals one minus cosine similarity. Rent, bedroom count, size, and pet policy are shown for comparison. Any visualization will use a lower-dimensional projection of the vectors.
+The detail page shows up to five other listings from the same city and state as cards with the same layout as the search results. It orders vectors from the same model by ascending pgvector cosine distance (`<=>`) and shows each recommendation's cosine similarity score, calculated as one minus that distance. A 2D plot places monthly rent on the vertical axis and cosine similarity on the horizontal axis. It shows up to 600 of the closest embedded candidates and highlights the selected listing and the up to five recommendations.
 
 ## Human review
 
 Renters can send chat messages with the Send button or Ctrl+Enter.
+
+When a chat message changes a filter, the filter update can show the exact phrase that prompted it. The app only displays evidence for changed fields when the phrase occurs verbatim in the latest message.
 
 Clear chat resets the visible conversation, unsent message, and pending
 clarification while keeping applied filters and results. Clear filters resets
@@ -158,7 +160,6 @@ The main uncertainties are:
 - How accurately will it identify fields such as location, budget, bedrooms, and amenities? How will it handle missing or unclear information?
 
 - Do recommendation rankings improve when explicit amenity overlap receives additional weight?
-- Would a 2D or 3D plot help renters understand which listings were recommended?
 
 ## Next investigation
 

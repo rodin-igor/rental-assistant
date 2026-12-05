@@ -105,11 +105,24 @@
             </label>
           </div>
           <p id="results" role="status">Search for a city and state to see listings.</p>
-          <ul id="listing-results"></ul>
-          <div class="pagination" aria-label="Result pages">
+          <details id="search-query" class="query-explanation" hidden>
+            <summary>Why these results?</summary>
+            <p>The query applies your filters and sorts by rent from lowest to highest.
+              It checks for one extra row to see whether there is a next page.</p>
+            <h3>SQL statement</h3>
+            <pre tabindex="0"><code id="query-statement"></code></pre>
+            <h3>Bound parameters</h3>
+            <pre tabindex="0"><code id="query-parameters"></code></pre>
+          </details>
+          <nav class="pagination" aria-label="Result pages above listings">
+            <button class="secondary" id="previous-page-top" type="button" disabled>Previous</button>
+            <button class="secondary" id="next-page-top" type="button" disabled>Next</button>
+          </nav>
+          <ul id="listing-results" class="listing-grid"></ul>
+          <nav class="pagination" aria-label="Result pages below listings">
             <button class="secondary" id="previous-page" type="button" disabled>Previous</button>
             <button class="secondary" id="next-page" type="button" disabled>Next</button>
-          </div>
+          </nav>
         </section>
       </div>
     </main>
