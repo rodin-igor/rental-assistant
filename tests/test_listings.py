@@ -86,8 +86,11 @@ def test_detail_links_recommendations_and_explains_filter_differences(
     assert "Cosine similarity 0.925" in detail.text
     assert 'class="plot-recommendation"' in detail.text
     assert 'class="plot-candidate"' in detail.text
-    assert detail.text.count('class="similarity-figure"') == 3
-    assert detail.text.count("Vertical axis") == 3
+    assert detail.text.count('class="similarity-figure"') == 1
+    assert detail.text.count("Vertical axis") == 1
+    assert 'data-plot-chart="monthly_rent"' in detail.text
+    assert 'data-plot-template="bedrooms"' in detail.text
+    assert 'data-plot-template="square_feet"' in detail.text
     assert 'data-plot-template="bathrooms"' in detail.text
     assert ">1.25</text>" in detail.text
     assert "No square footage is available for these listings." in detail.text

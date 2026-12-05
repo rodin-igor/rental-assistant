@@ -113,15 +113,14 @@ button:disabled { opacity: .55; cursor: default; }
 .listing-detail .description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .recommendation-score { color: var(--accent); font-weight: 600; }
 .differences { color: light-dark(#874713, #ffd09c); }
-.similarity-plots, .plot-legend {
+.similarity-figure, .plot-legend {
   --candidate: var(--quiet);
   --recommendation: light-dark(#ac5417, #ffc184);
   --selected: var(--accent);
 }
-.similarity-plots { display: grid; gap: .75rem; margin-top: .85rem; }
 .similarity-figure {
   min-width: 0;
-  margin: 0;
+  margin: .85rem 0 0;
   padding: clamp(.35rem, 2vw, .75rem);
   border: 1px solid var(--line);
   border-radius: .7rem;

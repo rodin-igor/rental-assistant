@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 from app.agent import Listing, SearchFilters
 from app.listings import SimilarityResults
-from app.similarity_plot import render_similarity_plots
+from app.similarity_plot import render_similarity_plot
 
 PET_POLICY = {True: "Allowed", False: "Not allowed", None: "Unknown"}
 
@@ -84,7 +84,7 @@ def render_recommendations(
     )
     return (
         "<p>Other listings in the same city and state, ranked by similarity "
-        f'in descriptions and amenities.</p>{render_similarity_plots(selected, results)}'
+        f'in descriptions and amenities.</p>{render_similarity_plot(selected, results)}'
         f'<ul class="listing-grid">{cards}</ul>'
     )
 
