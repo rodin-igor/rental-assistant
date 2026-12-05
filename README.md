@@ -64,8 +64,10 @@ A browser cookie restores them when you return from a listing or reopen the
 app in the same browser.
 
 **Similar apartments** appears on listing detail pages. It uses stored
-embeddings to rank up to five alternatives in the same city and state, and
-shows differences from the active search when available.
+embeddings to rank up to six alternatives in the same city and state, and
+shows differences from the active search when available. Three plots compare
+cosine similarity with rent, bedrooms, and square footage. Use the **i**
+control on a plot to change its vertical axis, including to bathrooms.
 
 - **Clear chat** clears the conversation, unsent message, and pending
   clarification. The applied filters and results stay on the page.
@@ -78,11 +80,11 @@ shows differences from the active search when available.
 
 - Listings come from a historical dataset. New or refreshed listings require
   a manual import into Neon.
-- Embeddings are generated in a separate manual step after import. The initial
-  batch covered 535 listings in Austin, TX. Similar apartments requires a stored
+- Embeddings are generated in a separate manual step after import. Similar
+  apartments requires a stored
   embedding for the selected listing and for at least one other listing in the
   same city and state. See [database setup](#set-up-the-database-schema) for
-  the command to generate missing embeddings for a city.
+  commands to generate missing embeddings.
 
 ## Set up the database schema
 
@@ -98,14 +100,17 @@ The command applies pending migrations from `db/migrations/`. This creates the
 schema for listings, embeddings, and saved work. Loading the rental CSV is a
 separate step.
 
-Generate missing embeddings for a city with:
+Generate missing embeddings for all imported listings or for one city:
 
 ```sh
+uv run python -m scripts.embed_listings --all
 uv run python -m scripts.embed_listings --city Austin --state TX
 ```
 
 The loader uses the configured course gateway and commits embeddings in
-batches. The web app reads stored vectors when opening a listing.
+batches. Rerun the same command after an interruption to resume. On a bulk load,
+`--batch-size` and `--workers` control request size and parallelism. The web app
+reads stored vectors when opening a listing.
 
 ## Checks
 
