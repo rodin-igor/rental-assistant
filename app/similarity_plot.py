@@ -45,6 +45,8 @@ def _y_ticks(metric: Metric, lowest: float, highest: float) -> list[float]:
         return [round(lowest + (highest - lowest) * i / 4) for i in range(5)]
     step = metric.step * max(1, ceil((highest - lowest) / 4 / metric.step))
     start = ceil(lowest / metric.step) * metric.step
+    if start > highest:
+        return [(lowest + highest) / 2]
     return [start + step * index for index in range(int((highest - start) / step) + 1)]
 
 

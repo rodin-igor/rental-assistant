@@ -67,7 +67,7 @@ def test_detail_links_recommendations_and_explains_filter_differences(
     related = listings.SimilarityResults(
         matches=[match],
         points=[
-            listings.SimilarityPoint(id="102", monthly_rent=2350, bedrooms=1, score=0.925),
+            listings.SimilarityPoint(id="102", monthly_rent=2350, bedrooms=1, bathrooms=1.25, score=0.925),
             listings.SimilarityPoint(id="103", monthly_rent=2450, score=0.891),
         ],
     )
@@ -89,6 +89,7 @@ def test_detail_links_recommendations_and_explains_filter_differences(
     assert detail.text.count('class="similarity-figure"') == 3
     assert detail.text.count("Vertical axis") == 3
     assert 'data-plot-template="bathrooms"' in detail.text
+    assert ">1.25</text>" in detail.text
     assert "No square footage is available for these listings." in detail.text
 
 

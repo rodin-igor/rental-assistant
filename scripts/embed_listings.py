@@ -4,7 +4,7 @@ import argparse
 import math
 import os
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import partial
 from itertools import batched
 
@@ -89,7 +89,13 @@ def embed_listings(
             generate = partial(_embed_batch, client)
             processed = 0
             for group in batched(batched(items, batch_size), workers):
-                for ids, vectors in pool.map(generate, group):
+                failure = None
+                for future in as_completed(pool.submit(generate, batch) for batch in group):
+                    try:
+                        ids, vectors = future.result()
+                    except (APIError, ValueError) as error:
+                        failure = failure or error
+                        continue
                     connection.execute(
                         """
                         INSERT INTO public.listing_embeddings (listing_id, embedding_model, embedding)
@@ -104,6 +110,8 @@ def embed_listings(
                     )
                     processed += len(ids)
                     print(f"Processed {processed}/{len(items)}.", flush=True)
+                if failure is not None:
+                    raise failure
 
 
 def main() -> None:
