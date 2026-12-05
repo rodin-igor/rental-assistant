@@ -34,6 +34,14 @@ def test_home_offers_independent_reset_buttons(client: TestClient) -> None:
     assert 'id="clear-filters" type="button">Clear filters' in page
 
 
+def test_home_shows_bedroom_range_and_amenities_above_pets(client: TestClient) -> None:
+    page = client.get("/").text
+    assert 'type="range" id="bedroom-min"' in page
+    assert 'type="range" id="bedroom-max"' in page
+    assert '<legend>Amenities' in page
+    assert page.index('id="amenity-options"') < page.index('id="dogs_allowed"')
+
+
 def test_search_returns_declared_top_level_fields(client: TestClient) -> None:
     response = client.post(
         "/search",

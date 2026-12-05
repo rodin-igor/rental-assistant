@@ -2,6 +2,10 @@ const field = (id) => document.getElementById(id);
 const textFields = ['city', 'state'];
 const numberFields = ['max_monthly_rent'];
 const petFields = ['dogs_allowed', 'cats_allowed'];
+const bedroomMin = field('bedroom-min');
+const bedroomMax = field('bedroom-max');
+const bedroomLimit = Number(bedroomMax.max);
+const bedroomList = new Intl.ListFormat('en', {type: 'disjunction'});
 const amenityIcons = new Map([
   ['AC', 'fan'], ['Alarm', 'bell-ring'], ['Basketball', 'circle-dot'],
   ['Cable or Satellite', 'satellite-dish'], ['Clubhouse', 'users-round'], ['Dishwasher', 'utensils'],
@@ -21,6 +25,7 @@ const emptyFilters = () => ({
 });
 const state = {
   appliedFilters: emptyFilters(),
+  bedroomChoices: [],
   draftFilters: null,
   clarificationQuestion: null,
   history: [],
@@ -53,16 +58,14 @@ function icon(name) {
   return svg;
 }
 
-function option(label, name, value, iconName = null) {
+function amenityOption(label, iconName) {
   const control = document.createElement('label');
-  control.className = name === 'bedrooms' ? 'choice' : 'amenity';
+  control.className = 'amenity';
   const input = document.createElement('input');
   input.type = 'checkbox';
-  input.name = name;
-  input.value = value;
-  control.append(input);
-  if (iconName) control.append(icon(iconName));
-  control.append(label);
+  input.name = 'amenities';
+  input.value = label;
+  control.append(input, icon(iconName), label);
   return control;
 }
 
@@ -70,13 +73,42 @@ function selectedOptions(container) {
   return [...field(container).querySelectorAll('input:checked')].map(input => input.value);
 }
 
-function showBedroomOptions(selected) {
-  const counts = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, ...selected]);
-  field('bedroom-options').replaceChildren(...[...counts].sort((a, b) => a - b).map(count => {
-    const control = option(count === 0 ? 'Studio' : String(count), 'bedrooms', count);
-    control.querySelector('input').checked = selected.includes(count);
-    return control;
-  }));
+const bedroomLabel = (count) => count === 0 ? 'Studio' : String(count);
+
+function showBedroomRange(counts) {
+  state.bedroomChoices = counts;
+  const first = counts[0] ?? 0;
+  const last = counts.at(-1) ?? bedroomLimit;
+  const fitsRange = last <= bedroomLimit && (!counts.length || counts.length === last - first + 1);
+  bedroomMin.value = String(Math.min(first, bedroomLimit));
+  bedroomMax.value = String(Math.min(last, bedroomLimit));
+  bedroomMin.setAttribute('aria-valuetext', bedroomLabel(Number(bedroomMin.value)));
+  bedroomMax.setAttribute('aria-valuetext', bedroomLabel(Number(bedroomMax.value)));
+  bedroomMin.parentElement.toggleAttribute('data-overlap', bedroomMin.value === bedroomMax.value);
+  const selection = field('range-selection');
+  selection.hidden = !fitsRange;
+  selection.style.left = `${Number(bedroomMin.value) / bedroomLimit * 100}%`;
+  selection.style.right = `${100 - Number(bedroomMax.value) / bedroomLimit * 100}%`;
+  field('bedroom-range-note').hidden = fitsRange;
+  let label = 'Any bedrooms';
+  if (counts.length === 1) {
+    label = first === 0 ? 'Studio' : `${first} ${first === 1 ? 'bedroom' : 'bedrooms'}`;
+  } else if (counts.length > 1) {
+    label = fitsRange ? `${bedroomLabel(first)}–${last} bedrooms`
+      : `${bedroomList.format(counts.map(bedroomLabel))} bedrooms`;
+  }
+  field('bedroom-range-value').textContent = label;
+}
+
+function selectBedroomRange(event) {
+  const min = Number(bedroomMin.value);
+  const max = Number(bedroomMax.value);
+  const start = event.target === bedroomMin ? Math.min(min, max) : min;
+  const end = event.target === bedroomMax ? Math.max(min, max) : max;
+  const counts = start === 0 && end === bedroomLimit
+    ? []
+    : Array.from({length: end - start + 1}, (_, index) => start + index);
+  showBedroomRange(counts);
 }
 
 function amenityRequirements() {
@@ -86,7 +118,6 @@ function amenityRequirements() {
 }
 
 function refreshFilterChoices() {
-  field('any-bedroom').setAttribute('aria-pressed', String(!selectedOptions('bedroom-options').length));
   const count = amenityRequirements().length;
   field('amenity-count').textContent = count ? `(${count} selected)` : '';
 }
@@ -100,7 +131,7 @@ function readFilters() {
   for (const key of petFields) {
     filters[key] = field(key).value === '' ? null : field(key).value === 'true';
   }
-  filters.bedrooms = selectedOptions('bedroom-options').map(Number);
+  filters.bedrooms = state.bedroomChoices;
   filters.amenities = amenityRequirements();
   return filters;
 }
@@ -109,7 +140,7 @@ function showFilters(filters) {
   for (const key of [...textFields, ...numberFields, ...petFields]) {
     field(key).value = filters[key] === null ? '' : String(filters[key]);
   }
-  showBedroomOptions(filters.bedrooms);
+  showBedroomRange(filters.bedrooms);
   const selected = new Set(filters.amenities.map(term => term.toLowerCase()));
   for (const control of field('amenity-options').querySelectorAll('input')) {
     control.checked = selected.has(control.value.toLowerCase());
@@ -384,12 +415,8 @@ field('filter-fields').addEventListener('input', () => {
   field('filter-status').textContent = 'Unapplied edits. Click Apply filters to use them.';
 });
 
-field('any-bedroom').addEventListener('click', () => {
-  showBedroomOptions([]);
-  refreshFilterChoices();
-  field('filter-status').textContent = 'Unapplied edits. Click Apply filters to use them.';
-  field('any-bedroom').focus();
-});
+bedroomMin.addEventListener('input', selectBedroomRange);
+bedroomMax.addEventListener('input', selectBedroomRange);
 
 field('message').addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || !event.ctrlKey || event.isComposing) return;
@@ -426,7 +453,7 @@ field('clear-chat').addEventListener('click', () => resetWorkspace(clearChat, 'C
 field('clear-filters').addEventListener('click', () => resetWorkspace(clearFilters, filtersCleared));
 
 field('amenity-options').replaceChildren(...[...amenityIcons].map(
-  ([label, glyph]) => option(label, 'amenities', label, glyph),
+  ([label, glyph]) => amenityOption(label, glyph),
 ));
-showBedroomOptions([]);
+showBedroomRange([]);
 restoreSavedSearch();

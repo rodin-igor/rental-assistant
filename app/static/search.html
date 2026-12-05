@@ -33,13 +33,24 @@
               </label>
               <fieldset class="bedroom-group">
                 <legend>Bedrooms</legend>
-                <div class="chips">
-                  <button class="secondary choice" id="any-bedroom" type="button" aria-pressed="true">Any</button>
-                  <div class="chips" id="bedroom-options"></div>
+                <output class="range-value" id="bedroom-range-value" for="bedroom-min bedroom-max">Any bedrooms</output>
+                <div class="dual-range">
+                  <div class="range-track" aria-hidden="true"><span id="range-selection"></span></div>
+                  <input type="range" id="bedroom-min" min="0" max="9" step="1" value="0" aria-label="Minimum bedrooms">
+                  <input type="range" id="bedroom-max" min="0" max="9" step="1" value="9" aria-label="Maximum bedrooms">
                 </div>
+                <div class="range-labels" aria-hidden="true"><span>Studio</span><span>9 bedrooms</span></div>
+                <p id="bedroom-range-note" class="hint" hidden>Move either handle to replace these choices with a range.</p>
               </fieldset>
             </div>
             <div class="filter-options">
+              <fieldset class="amenity-group">
+                <legend>Amenities <span id="amenity-count"></span></legend>
+                <div class="chips" id="amenity-options"></div>
+                <label class="field amenity-keywords" for="amenities">Other keywords
+                  <input id="amenities" name="amenities" placeholder="Ocean view, balcony">
+                </label>
+              </fieldset>
               <fieldset class="pet-group">
                 <legend>Pets</legend>
                 <div class="chips">
@@ -59,13 +70,6 @@
                   </label>
                 </div>
               </fieldset>
-              <details id="amenity-details" class="amenity-details">
-                <summary>Amenities <span id="amenity-count"></span></summary>
-                <div class="chips" id="amenity-options"></div>
-                <label class="field amenity-keywords" for="amenities">Other keywords
-                  <input id="amenities" name="amenities" placeholder="Ocean view, balcony">
-                </label>
-              </details>
             </div>
           </fieldset>
         </form>

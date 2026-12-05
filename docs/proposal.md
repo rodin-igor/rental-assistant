@@ -37,7 +37,7 @@ The user should see a list of properties that meet the search criteria. The orig
 
 - Editable filters sit above both columns. On wider screens, chat is on the left and result cards are on the right. On narrow screens, the panels stack.
 
-- Bedroom choices support multiple exact counts, including Studio. A request for two to four bedrooms selects 2, 3, and 4, and a listing can match any selected count. **Any** clears the bedroom requirement. Pet policies and the 27 dataset amenities use labeled icons. A separate keyword field accepts phrases beyond the listed amenities.
+- Two bedroom handles select a minimum and maximum. A range from two to four includes 2, 3, and 4 bedrooms. The full range from Studio to 9 means any bedroom count. Chat and saved searches can still use exact alternatives such as 2 or 4. The 27 labeled amenities and the keyword field stay visible across the full filter width, above the labeled pet controls.
 
 - Result cards summarize each property and link to its detail page.
 
