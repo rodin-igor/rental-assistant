@@ -135,7 +135,7 @@ Users will review the model's interpretation through visible extracted filters. 
 
 If a request has no usable location, the app will pause the new search and ask for clarification. It will preserve earlier work and apply the new request only after the missing information is resolved.
 
-[Failure-case test](../tests/test_workspaces.py#L106)
+[Failure-case test](../tests/test_workspaces.py#L136)
 
 ![A renter gives a maximum rent, and Rental Assistant asks for the city and state](evaluation_assets/test_location.png)
 
@@ -152,7 +152,7 @@ location.*
    [Budget follow-up test](../tests/test_search.py#L56)
 
 3. Given a user asks for a 2-bedroom apartment in Downtown, then the app asks for the city and state and does not execute the incomplete search.
-   [Missing location test](../tests/test_workspaces.py#L106)
+   [Missing location test](../tests/test_workspaces.py#L136)
 
 ## Outside version one
 
