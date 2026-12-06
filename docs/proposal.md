@@ -137,10 +137,6 @@ If a request has no usable location, the app will pause the new search and ask f
 *The app keeps the $1,000 budget in the draft and asks for the missing
 location.*
 
-In a separate browser check with fixture data, the previous Austin result
-stayed visible while the assistant asked for a city and state. After the renter
-supplied Honolulu, HI, the app applied the draft and replaced the results.
-[Browser capture of the preserved result](test_assets/missing-location-clarification.png)
 
 ## Three acceptance criteria
 
