@@ -1,0 +1,41 @@
+{
+  "baseline": [
+    {
+      "run": "comparison-02-baseline",
+      "clean": false,
+      "rate_limited": [
+        "add-amenity",
+        "ambiguous-downtown"
+      ]
+    },
+    {
+      "run": "comparison-02-baseline-attempt-2",
+      "clean": false,
+      "rate_limited": [
+        "add-amenity",
+        "austin-parking",
+        "complete-location-draft",
+        "greeting",
+        "honolulu-dog-budget",
+        "lower-budget",
+        "studio-cat"
+      ]
+    },
+    {
+      "run": "comparison-02-baseline-attempt-3",
+      "clean": false,
+      "rate_limited": [
+        "dog-free-only",
+        "honolulu-dog-budget",
+        "remove-one-amenity"
+      ]
+    }
+  ],
+  "candidate": [
+    {
+      "run": "comparison-02-candidate",
+      "clean": true,
+      "rate_limited": []
+    }
+  ]
+}

@@ -152,9 +152,30 @@ If a request has no usable location, the app will pause the new search and ask f
 
 The Dockerfile supports the legacy Docker builder used by the Cloud Build trigger. A build stage uses the project's Python version and pinned `uv` to install runtime dependencies from `uv.lock`. The runtime image copies the resulting virtual environment and the application code. FastAPI listens on `0.0.0.0` using `PORT`, which defaults to `8080`. The container receives the LLM gateway and token through its runtime environment. The Neon integration will also read `DATABASE_URL` from the runtime environment.
 
+When `LOGFIRE_TOKEN` is available from Secret Manager, FastAPI sends agent traces
+to Logfire with prompt and response content excluded.
+
+## Evaluation
+
+Run Pydantic Evals locally using a versioned set of synthetic renter requests,
+current filters, and conversation context. Check the exact filter changes,
+rental relevance, and the need for clarification. Apply one LLM-judge rubric to
+the renter-facing replies and compare its verdicts with human ratings.
+Compare the previous `gpt-oss-120b` default with `claude-haiku-5.5` using the
+same cases and fixed judge. Logfire records the cases and agent traces for both
+runs. Record the procedure and results in [EVALUATIONS.md](EVALUATIONS.md).
+
 ## Open questions
 
-How does `claude-haiku-5.5` compare with the previous `gpt-oss-120b` default on the same filter extraction and clarification cases?
+On the 15 shared cases with an output from both models, `claude-haiku-5.5`
+and the previous `gpt-oss-120b` default tied on exact filter deltas at 14/15.
+`claude-haiku-5.5` produced one more expected clarification. A targeted
+retry recovered replies to the two baseline requests the gateway had
+throttled. Including those replies, the judge passed 12/17 baseline replies
+and 17/17 candidate replies.
+The human reviewer and judge agreed on all 10 sampled replies from the first
+comparison.
+[Evaluation results](EVALUATIONS.md#results)
 
 The main uncertainties are:
 

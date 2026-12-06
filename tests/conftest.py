@@ -13,7 +13,8 @@ from app.main import app
 
 
 @pytest.fixture(autouse=True)
-def deny_real_model_requests() -> Iterator[None]:
+def deny_real_model_requests(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setenv("LOGFIRE_TOKEN", "")
     with override_allow_model_requests(False):
         yield
 
