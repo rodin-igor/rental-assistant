@@ -61,6 +61,11 @@ To simplify data collection, I plan to use the[ ](https://www.kaggle.com/dataset
 
 The main limitation is that the dataset does not include property links or photos.
 
+The deployed catalog contains 79,548 listings and their stored embeddings.
+We removed 20,000 listings from 21 city/state pairs after reaching Neon's
+storage limit. Searches in those areas return no listings from the current
+snapshot. [Excluded cities and counts](../README.md#data)
+
 The CSV has city and state fields. Version one uses those as the location
 filters. It accepts full US state names and postal abbreviations, such as
 Hawaii and HI, and converts known states to the dataset's two-letter codes.
