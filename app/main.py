@@ -1,9 +1,12 @@
 """Routes and a minimal page for the rental assistant prototype."""
 
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
+import logfire
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -30,7 +33,18 @@ from app.service import (
 
 load_dotenv()
 
-app = FastAPI(title="Rental Assistant")
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    token = os.getenv("LOGFIRE_TOKEN", "").strip()
+    if token:
+        logfire.configure(
+            service_name="rental-assistant", send_to_logfire=True, token=token, console=False
+        )
+        logfire.instrument_pydantic_ai(include_content=False)
+    yield
+
+
+app = FastAPI(title="Rental Assistant", lifespan=lifespan)
 ASSETS = Path(__file__).with_name("static")
 
 app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")

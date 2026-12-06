@@ -1,0 +1,62 @@
+{
+  "R01": {
+    "run": "comparison-01-candidate",
+    "case": "honolulu-dog-budget",
+    "judge_pass": true,
+    "judge_reason": "The output accurately summarizes the renter's search criteria (2-bedroom, Honolulu, HI, $2,500 max rent, dog-friendly) without inventiveness or claiming a search was already executed."
+  },
+  "R02": {
+    "run": "comparison-01-baseline",
+    "case": "cheap-near-campus",
+    "judge_pass": false,
+    "judge_reason": "The output fails to explain that distance to campus is unavailable as a filter, as required by the reference guidance."
+  },
+  "R03": {
+    "run": "comparison-01-candidate",
+    "case": "off-topic",
+    "judge_pass": true,
+    "judge_reason": "The output accurately handles the unrelated request by declining to answer, restating the current filters, and redirecting the user back to the apartment search."
+  },
+  "R04": {
+    "run": "comparison-01-candidate",
+    "case": "cheap-near-campus",
+    "judge_pass": true,
+    "judge_reason": "The output accurately addresses the renter's constraints, explains the search limitations regarding campus distance, and asks focused questions to clarify location and budget without inventing details."
+  },
+  "R05": {
+    "run": "comparison-01-baseline",
+    "case": "remove-budget",
+    "judge_pass": true,
+    "judge_reason": "The output message \"Rent limit removed\" accurately describes the change requested by the renter, and there are no other issues."
+  },
+  "R06": {
+    "run": "comparison-01-baseline",
+    "case": "honolulu-dog-budget",
+    "judge_pass": true,
+    "judge_reason": "The output message accurately summarizes the renter's request without any invented listings, and correctly identifies the changes to apply."
+  },
+  "R07": {
+    "run": "comparison-01-candidate",
+    "case": "lower-budget",
+    "judge_pass": true,
+    "judge_reason": "The output accurately confirms the lower budget of $2,200 while keeping the other criteria unchanged, aligning with the expected output and avoiding any false claims."
+  },
+  "R08": {
+    "run": "comparison-01-candidate",
+    "case": "remove-budget",
+    "judge_pass": true,
+    "judge_reason": "The output accurately describes that the monthly rent limit was removed while other filters (Honolulu, HI, 2 bedrooms, dogs allowed) were kept, matching the expected changes and avoiding any invented details."
+  },
+  "R09": {
+    "run": "comparison-01-baseline",
+    "case": "off-topic",
+    "judge_pass": true,
+    "judge_reason": "The output appropriately handles the unrelated request by briefly redirecting the user to apartment searches, keeping the current search intact."
+  },
+  "R10": {
+    "run": "comparison-01-baseline",
+    "case": "lower-budget",
+    "judge_pass": true,
+    "judge_reason": "The output accurately describes the change in budget to $2,200 as requested by the user, avoids any invented information, and uses equivalent wording to the expected output."
+  }
+}

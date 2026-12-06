@@ -18,6 +18,7 @@ course gateway token there. Keep an existing `.env` and its token intact.
 - `LLM_API_GATEWAY`: `https://128.171.10.83:9443/v1`
 - `LLM_API_TOKEN`: your course token, kept on the server only
 - `LLM_MODEL`: optional; defaults to `claude-haiku-5.5`
+- `LOGFIRE_TOKEN`: optional for app traces. On Cloud Run, inject it from Secret Manager.
 - `DATABASE_URL`: Neon connection string for listing search and detail pages
 
 Existing process environment variables take precedence over `.env`. The gateway
@@ -125,9 +126,43 @@ uv run mypy
 uv run pytest
 ```
 
-Automated tests deny all real model requests and use Pydantic AI `TestModel` for
-agent and endpoint coverage. They establish the application's state/context
-contracts, not the live model's reasoning accuracy.
+Pytest uses Pydantic AI `TestModel` to check the app's behavior, including how
+it applies filter changes and preserves search state. Tests block live model
+requests.
+
+## Local model evaluations
+
+Pydantic Evals runs the same 17 renter requests through `gpt-oss-120b` and
+`claude-haiku-5.5`. Python checks the exact filter changes, request relevance,
+and whether clarification was needed. A separate model, `gemini-3.5-flash`,
+uses a rubric to grade the renter-facing reply and any follow-up question.
+
+Set `LLM_JUDGE_MODEL` in your local `.env` with the course gateway settings.
+Set `LOGFIRE_TOKEN` to inspect the runs in Logfire. Choose a new output
+directory each time.
+
+```sh
+uv run --locked python -m evals.rental_filters --output-dir eval-results/my-comparison
+```
+
+For human review, open `human-review.json` in the output directory. Read each
+request, reference, and reply. Apply the rubric at the top and fill in
+`human_pass` and `human_reason`. After grading, use `review-key.json` to compare
+your verdicts with the judge's.
+
+**Results.** The first comparison on December 5, 2026, began at 11:55 a.m.
+HST and returned **32 replies from 34 requests**. The judge passed 12/15
+baseline replies and 17/17 candidate replies. A separate retry recovered the
+two missing baseline replies, and both failed the judge's rubric, bringing
+the baseline to **12/17** across the original run and retry. The human reviewer
+and judge agreed on all 10 replies sampled from the original comparison.
+
+The next three full baseline attempts had 2, 7, and 3 HTTP 429 errors. We
+used the first comparison and the two-case retry for the reported results.
+
+[Original reports, retry, and human review](eval-results/comparison-01/) ·
+[Later run reports](eval-results/comparison-02/) ·
+[Write-up and chart](docs/EVALUATIONS.md)
 
 ## Browser walkthrough
 

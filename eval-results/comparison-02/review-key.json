@@ -1,0 +1,72 @@
+{
+  "R01": {
+    "run": "comparison-02-candidate",
+    "case": "off-topic",
+    "judge_pass": true,
+    "judge_reason": "The output successfully redirects the unrelated request back to the apartment search while accurately reflecting the current search parameters.",
+    "rating_carried_forward": false
+  },
+  "R02": {
+    "run": "comparison-02-baseline",
+    "case": "off-topic",
+    "judge_pass": true,
+    "judge_reason": "The output provides a brief redirect to apartment search in response to an unrelated request, which meets the rubric's requirements.",
+    "rating_carried_forward": false
+  },
+  "R03": {
+    "run": "comparison-02-candidate",
+    "case": "lower-budget",
+    "judge_pass": true,
+    "judge_reason": "The output accurately describes the requested change to the monthly rent and confirms that the other filters remain unchanged, aligning well with the expected output.",
+    "rating_carried_forward": false
+  },
+  "R04": {
+    "run": "comparison-02-candidate",
+    "case": "honolulu-dog-budget",
+    "judge_pass": true,
+    "judge_reason": "The output message accurately summarizes the renter's request to find a 2-bedroom apartment in Honolulu, HI, for at most $2,500 with dogs allowed, and it correctly identifies the changes to be made.",
+    "rating_carried_forward": true
+  },
+  "R05": {
+    "run": "comparison-02-baseline",
+    "case": "honolulu-dog-budget",
+    "judge_pass": false,
+    "judge_reason": "The output message does not accurately describe the specific requirements the renter asked to change or keep, such as Honolulu, 2 bedrooms, $2500 max rent, or allowing dogs, but instead uses a generic message.",
+    "rating_carried_forward": false
+  },
+  "R06": {
+    "run": "comparison-02-candidate",
+    "case": "remove-budget",
+    "judge_pass": true,
+    "judge_reason": "The output message accurately describes the requested change (removing the rent limit) and correctly confirms that the other search parameters are kept, without making any false claims about search results.",
+    "rating_carried_forward": false
+  },
+  "R07": {
+    "run": "comparison-02-baseline",
+    "case": "cheap-near-campus",
+    "judge_pass": false,
+    "judge_reason": "The output message failed to explain that distance to campus is unavailable as a filter, which is required by the expected guidance.",
+    "rating_carried_forward": false
+  },
+  "R08": {
+    "run": "comparison-02-baseline",
+    "case": "remove-budget",
+    "judge_pass": true,
+    "judge_reason": "The output message accurately describes that the rent limit was removed as requested, which is equivalent to the expected message.",
+    "rating_carried_forward": false
+  },
+  "R09": {
+    "run": "comparison-02-candidate",
+    "case": "cheap-near-campus",
+    "judge_pass": true,
+    "judge_reason": "The output accurately addresses the renter's request, explains the limitation regarding distance from campus, and asks focused clarification questions for city, state, and maximum rent.",
+    "rating_carried_forward": false
+  },
+  "R10": {
+    "run": "comparison-02-baseline",
+    "case": "lower-budget",
+    "judge_pass": true,
+    "judge_reason": "The output message accurately describes the requested budget change to $2,200 and avoids any invented details, matching the intent of the expected output.",
+    "rating_carried_forward": false
+  }
+}

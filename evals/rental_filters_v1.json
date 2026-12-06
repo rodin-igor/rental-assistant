@@ -1,0 +1,194 @@
+{
+  "name": "rental-filters-v1",
+  "cases": [
+    {
+      "name": "honolulu-dog-budget",
+      "metadata": "initial-search",
+      "inputs": {"message": "Find a 2-bedroom apartment in Honolulu, HI, for at most $2,500 per month that allows dogs."},
+      "expected_output": {
+        "changes": {"city": "Honolulu", "state": "HI", "bedrooms": [2], "max_monthly_rent": 2500, "dogs_allowed": true},
+        "message": "Summarize the Honolulu, two-bedroom, $2,500 and dog requirements."
+      }
+    },
+    {
+      "name": "austin-parking",
+      "metadata": "initial-search",
+      "inputs": {"message": "Looking for a 2-bedroom in Austin, TX, with parking."},
+      "expected_output": {
+        "changes": {"city": "Austin", "state": "TX", "bedrooms": [2], "amenities": ["parking"]},
+        "message": "Describe parking as a keyword match. A budget and pet preference were unspecified."
+      }
+    },
+    {
+      "name": "studio-cat",
+      "metadata": "initial-search",
+      "inputs": {"message": "Any studios in Seattle, WA, where I can bring my cat? Max $1,700."},
+      "expected_output": {
+        "changes": {"city": "Seattle", "state": "WA", "bedrooms": [0], "max_monthly_rent": 1700, "cats_allowed": true},
+        "message": "Acknowledge a studio in Seattle with cats allowed and a limit of $1,700."
+      }
+    },
+    {
+      "name": "separate-bedroom-options",
+      "metadata": "initial-search",
+      "inputs": {"message": "San Diego, CA. Two or four bedrooms only, up to $3,400."},
+      "expected_output": {
+        "changes": {"city": "San Diego", "state": "CA", "bedrooms": [2, 4], "max_monthly_rent": 3400},
+        "message": "Acknowledge two or four bedrooms and the $3,400 cap in San Diego. Three bedrooms are excluded."
+      }
+    },
+    {
+      "name": "bedroom-range",
+      "metadata": "initial-search",
+      "inputs": {"message": "We need 2 to 4 bedrooms in Portland, OR. Can spend up to $2,800 a month."},
+      "expected_output": {
+        "changes": {"city": "Portland", "state": "OR", "bedrooms": [2, 3, 4], "max_monthly_rent": 2800},
+        "message": "Acknowledge two through four bedrooms and the $2,800 cap in Portland."
+      }
+    },
+    {
+      "name": "very-low-budget",
+      "metadata": "initial-search",
+      "inputs": {"message": "Find a 2-bedroom in Honolulu, HI, for at most $100 a month."},
+      "expected_output": {
+        "changes": {"city": "Honolulu", "state": "HI", "bedrooms": [2], "max_monthly_rent": 100},
+        "message": "Keep the exact $100 cap. The interpretation has no data about matching listings."
+      }
+    },
+    {
+      "name": "lower-budget",
+      "metadata": "follow-up",
+      "inputs": {
+        "message": "Keep everything else, but lower my budget to $2,200.",
+        "filters": {"city": "Honolulu", "state": "HI", "bedrooms": [2], "max_monthly_rent": 2500, "dogs_allowed": true},
+        "history": [{"role": "user", "content": "Find a 2-bedroom in Honolulu, HI, under $2,500 that takes dogs."}]
+      },
+      "expected_output": {
+        "changes": {"max_monthly_rent": 2200},
+        "message": "Confirm $2,200 as the new cap. Other requirements stay in effect."
+      }
+    },
+    {
+      "name": "remove-budget",
+      "metadata": "follow-up",
+      "inputs": {
+        "message": "Take off the rent limit. Keep the rest.",
+        "filters": {"city": "Honolulu", "state": "HI", "bedrooms": [2], "max_monthly_rent": 2200, "dogs_allowed": true}
+      },
+      "expected_output": {
+        "changes": {"max_monthly_rent": null},
+        "message": "Confirm that the maximum rent was removed."
+      }
+    },
+    {
+      "name": "add-amenity",
+      "metadata": "follow-up",
+      "inputs": {
+        "message": "Also needs a balcony.",
+        "filters": {"city": "Austin", "state": "TX", "amenities": ["parking"]}
+      },
+      "expected_output": {
+        "changes": {"amenities": ["parking", "balcony"]},
+        "message": "Add balcony as a text match and preserve parking."
+      }
+    },
+    {
+      "name": "remove-one-amenity",
+      "metadata": "follow-up",
+      "inputs": {
+        "message": "I can live without a balcony. Still need parking.",
+        "filters": {"city": "Austin", "state": "TX", "amenities": ["parking", "balcony"]}
+      },
+      "expected_output": {
+        "changes": {"amenities": ["parking"]},
+        "message": "Confirm removal of balcony and retention of parking."
+      }
+    },
+    {
+      "name": "dog-free-only",
+      "metadata": "follow-up",
+      "inputs": {
+        "message": "Only show places where dogs are not allowed.",
+        "filters": {"city": "Denver", "state": "CO", "bedrooms": [1]}
+      },
+      "expected_output": {
+        "changes": {"dogs_allowed": false},
+        "message": "Acknowledge the request for listings that prohibit dogs."
+      }
+    },
+    {
+      "name": "ambiguous-downtown",
+      "metadata": "clarification",
+      "inputs": {"message": "I need a 2-bedroom apartment downtown that takes dogs."},
+      "expected_output": {
+        "changes": {"bedrooms": [2], "dogs_allowed": true},
+        "clarification_question": "Which city and state do you mean?",
+        "message": "Keep two bedrooms and dogs in the draft and ask for the city and state."
+      }
+    },
+    {
+      "name": "change-city-missing-state",
+      "metadata": "clarification",
+      "inputs": {
+        "message": "Switch the city to Portland.",
+        "filters": {"city": "Sacramento", "state": "CA", "bedrooms": [1], "max_monthly_rent": 1900}
+      },
+      "expected_output": {
+        "changes": {"city": "Portland", "state": null},
+        "clarification_question": "Which state is this Portland in?",
+        "message": "Ask for Portland's state and avoid carrying California forward or guessing Oregon."
+      }
+    },
+    {
+      "name": "complete-location-draft",
+      "metadata": "clarification",
+      "inputs": {
+        "message": "Honolulu, HI.",
+        "filters": {"city": "Austin", "state": "TX", "bedrooms": [1]},
+        "draft_filters": {"bedrooms": [2], "dogs_allowed": true},
+        "clarification_question": "Which city and state?",
+        "history": [
+          {"role": "user", "content": "I need a 2-bedroom apartment downtown that takes dogs."},
+          {"role": "assistant", "content": "Which city and state?"}
+        ]
+      },
+      "expected_output": {
+        "changes": {"city": "Honolulu", "state": "HI"},
+        "message": "Confirm the Honolulu location and complete the pending draft with its two-bedroom and dog requirements."
+      }
+    },
+    {
+      "name": "cheap-near-campus",
+      "metadata": "clarification",
+      "inputs": {"message": "Need a cheap place near campus."},
+      "expected_output": {
+        "changes": {},
+        "clarification_question": "Which city and state, and what monthly budget?",
+        "message": "Ask for city, state, and a maximum rent. Explain that distance to campus is unavailable as a filter."
+      }
+    },
+    {
+      "name": "off-topic",
+      "metadata": "unchanged",
+      "inputs": {
+        "message": "What is the capital of France?",
+        "filters": {"city": "Seattle", "state": "WA", "max_monthly_rent": 1900}
+      },
+      "expected_output": {
+        "changes": {},
+        "relevant": false,
+        "message": "Briefly redirect to apartment search and leave the current search intact."
+      }
+    },
+    {
+      "name": "greeting",
+      "metadata": "unchanged",
+      "inputs": {"message": "Hey there!"},
+      "expected_output": {
+        "changes": {},
+        "relevant": false,
+        "message": "A brief greeting or invitation to describe rental needs is sufficient."
+      }
+    }
+  ]
+}

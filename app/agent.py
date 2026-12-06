@@ -243,11 +243,13 @@ rental_agent = Agent[None, FilterInterpretation](
 )
 
 
-def get_model() -> OpenAIChatModel:
+def get_model(model_name: str | None = None) -> OpenAIChatModel:
     """Create a Chat Completions client only when chat is requested."""
     gateway = os.getenv("LLM_API_GATEWAY", "").strip()
     token = os.getenv("LLM_API_TOKEN", "").strip()
-    model_name = os.getenv("LLM_MODEL", "claude-haiku-5.5").strip()
+    model_name = (
+        os.getenv("LLM_MODEL", "claude-haiku-5.5") if model_name is None else model_name
+    ).strip()
     try:
         address = urlsplit(gateway)
         # Accessing this property validates mistyped port numbers as well.
