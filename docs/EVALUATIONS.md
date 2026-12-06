@@ -156,3 +156,12 @@ and its human review as the reported results.
 | `comparison-02-baseline-attempt-3` | 14/17 | 3 | 11/14 |
 
 [Later run reports](../eval-results/comparison-02/)
+
+### HTTP 429 in the original baseline run
+
+![Logfire trace showing HTTP 429 for the baseline bedroom-range case](../eval-results/comparison-01/screenshots/baseline_error.png)
+
+*Logfire shows a `ModelRateLimitError` (HTTP 429) for the `gpt-oss-120b`
+request on `bedroom-range`. The original request produced no reply for the
+evaluators to score. The targeted retry supplied the reply used in the
+reported baseline results.*
