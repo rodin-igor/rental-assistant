@@ -166,7 +166,15 @@ location.*
 
 ## Deployment
 
-The Dockerfile supports the legacy Docker builder used by the Cloud Build trigger. A build stage uses the project's Python version and pinned `uv` to install runtime dependencies from `uv.lock`. The runtime image copies the resulting virtual environment and the application code. FastAPI listens on `0.0.0.0` using `PORT`, which defaults to `8080`. The container receives the LLM gateway and token through its runtime environment. The Neon integration will also read `DATABASE_URL` from the runtime environment.
+The Dockerfile supports the legacy Docker builder used by the Cloud Build trigger. A build stage uses the project's Python version and pinned `uv` to install runtime dependencies from `uv.lock`. The runtime image copies the resulting virtual environment and the application code. FastAPI listens on `0.0.0.0` using `PORT`, which defaults to `8080`. The container receives the LLM gateway and token through its runtime environment.
+
+Cloud Run uses `DATABASE_URL` from Secret Manager to connect to Neon as
+`rental_app_runtime`. This role can read listings and embeddings, read and save
+workspace data, and add or remove likes. PostgreSQL requires `UPDATE` on one
+workspace column to lock the row while saving, so the role has that privilege
+on `workspaces.created_at`. Migrations and catalog imports use a separate
+database owner connection. The [runtime grants](../db/roles/rental_app_runtime.sql)
+specify the tables and write privileges.
 
 When `LOGFIRE_TOKEN` is available from Secret Manager, FastAPI sends agent traces
 to Logfire with prompt and response content excluded.

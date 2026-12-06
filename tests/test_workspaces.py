@@ -1,7 +1,12 @@
 """Browser workspace route contracts."""
 
+from contextlib import nullcontext
+from unittest.mock import Mock
+
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.errors import ForeignKeyViolation
+from psycopg.pq import DiagnosticField
 from pydantic_ai.models.test import TestModel
 
 from app import listings, workspaces
@@ -101,6 +106,31 @@ def test_anonymous_likes_are_empty_without_a_workspace(client: TestClient) -> No
     assert response.status_code == 200
     assert response.json() == []
     assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("listing_exists", [True, False])
+def test_like_uses_listing_foreign_key(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, listing_exists: bool
+) -> None:
+    connection = Mock()
+    token = "L" * 43
+
+    def execute(query: str, params: tuple[int, str]) -> None:
+        assert query.lstrip().startswith("INSERT INTO public.liked_listings")
+        assert params == (1, "listing-1")
+        if not listing_exists:
+            raise ForeignKeyViolation(
+                info={DiagnosticField.CONSTRAINT_NAME: b"liked_listings_listing_id_fkey"}
+            )
+
+    connection.execute.side_effect = execute
+    monkeypatch.setattr(workspaces, "_connection", lambda: nullcontext(connection))
+    monkeypatch.setattr(workspaces, "_workspace_for_update", Mock(return_value=(1, token)))
+
+    response = client.put("/likes/listing-1", json={"liked": True})
+
+    assert response.status_code == (204 if listing_exists else 404)
+    assert client.cookies.get(workspaces.COOKIE_NAME) == (token if listing_exists else None)
 
 
 def test_missing_location_preserves_saved_search_until_clarified(
