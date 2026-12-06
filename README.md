@@ -116,6 +116,18 @@ of listings removed.
   same city and state. See [database setup](#set-up-the-database-schema) for
   commands to generate missing embeddings.
 
+## Cloud Run database access
+
+Cloud Run reads `DATABASE_URL`. Set it to reference the Secret Manager secret
+containing the connection string for the `rental_app_runtime` Neon role. If you
+saved that connection string locally as `APP_DATABASE_URL`, copy its value into
+Secret Manager and use `DATABASE_URL` as the Cloud Run environment variable name.
+
+The screenshot shows table-level grants. The [runtime grants](db/roles/rental_app_runtime.sql)
+also specify the column-level permissions for saving workspace data and likes.
+
+![Neon table-level permissions for rental_app_runtime](docs/proposal_assets/db_role.png)
+
 ## Set up the database schema
 
 Set `DATABASE_URL` in `.env` or the process environment to a Neon connection

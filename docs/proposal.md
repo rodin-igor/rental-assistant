@@ -176,6 +176,12 @@ on `workspaces.created_at`. Migrations and catalog imports use a separate
 database owner connection. The [runtime grants](../db/roles/rental_app_runtime.sql)
 specify the tables and write privileges.
 
+The screenshot shows the role's table-level `SELECT` grants and the `DELETE`
+grant used to remove likes. The grant file above also lists the column-level
+permissions used when saving workspace data and adding likes.
+
+![Neon table-level permissions for rental_app_runtime](proposal_assets/db_role.png)
+
 When `LOGFIRE_TOKEN` is available from Secret Manager, FastAPI sends agent traces
 to Logfire with prompt and response content excluded.
 
