@@ -1,5 +1,9 @@
 # Rental Assistant APP
 
+- [App on Cloud Run](https://rental-assistant-433614164592.us-west1.run.app/)
+
+- [App demo](https://www.youtube.com/watch?v=Rsc5V0zzQYQ)
+
 - **Task**: Help renters find apartments by turning plain-English requests into editable
 search filters.
 
