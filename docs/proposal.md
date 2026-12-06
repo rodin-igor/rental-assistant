@@ -132,11 +132,15 @@ If a request has no usable location, the app will pause the new search and ask f
 
 [Failure-case test](../tests/test_workspaces.py#L106)
 
-![Rental Assistant asks for a city and state while keeping the previous Austin listing visible](test_assets/missing-location-clarification.png)
+![A renter gives a maximum rent, and Rental Assistant asks for the city and state](evaluation_assets/test_location.png)
 
-*Browser check with fixture data. The app asks for the city and state while the
-previous Austin result stays visible. After the renter supplies Honolulu, HI,
-the app applies the draft and replaces the results.*
+*The app keeps the $1,000 budget in the draft and asks for the missing
+location.*
+
+In a separate browser check with fixture data, the previous Austin result
+stayed visible while the assistant asked for a city and state. After the renter
+supplied Honolulu, HI, the app applied the draft and replaced the results.
+[Browser capture of the preserved result](test_assets/missing-location-clarification.png)
 
 ## Three acceptance criteria
 
