@@ -82,10 +82,34 @@ listing from the list.
   Both buttons save the updated workspace.
 [Project proposal](docs/proposal.md)
 
+## Data
+
+The app serves **79,548 historical listings**, each with a stored embedding.
+After Neon reported its 1 GB storage limit, we backed up the full database and
+removed 20,000 listings and their embeddings. Saved searches and likes were
+preserved. Neon reported the same allocated storage immediately after the
+deletion.
+
+These city/state pairs are outside the current catalog. Counts are the number
+of listings removed.
+
+| State | Excluded cities |
+| --- | --- |
+| AZ | Tucson (588) |
+| CA | Los Angeles (2,435) |
+| CO | Colorado Springs (727) |
+| FL | Tampa (793) |
+| GA | Atlanta (1,511) |
+| IL | Chicago (634) |
+| MA | Boston (599) |
+| NC | Charlotte (1,121), Raleigh (865) |
+| OH | Cincinnati (798), Cleveland (607), Columbus (648) |
+| TX | Arlington (622), Dallas (2,834), Houston (741), San Antonio (873) |
+| VA | Alexandria (889), Arlington (897), Henrico (283), Norfolk (614), Richmond (921) |
+
 ## Known issues
 
-- Listings come from a historical dataset. New or refreshed listings require
-  a manual import into Neon.
+- New or refreshed listings require a manual import into Neon.
 - Embeddings are generated in a separate manual step after import. Similar
   apartments requires a stored
   embedding for the selected listing and for at least one other listing in the
