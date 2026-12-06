@@ -2,9 +2,10 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic_ai.models.test import TestModel
 
-from app import workspaces
-from app.agent import Listing
+from app import listings, workspaces
+from app.agent import Listing, PageSize, SearchFilters
 
 
 def test_new_browser_has_no_saved_search(client: TestClient) -> None:
@@ -13,9 +14,8 @@ def test_new_browser_has_no_saved_search(client: TestClient) -> None:
     assert response.json() is None
 
 
-def test_save_and_restore_uses_browser_cookie(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.fixture
+def workspace_storage(monkeypatch: pytest.MonkeyPatch) -> str:
     saved: dict[str, workspaces.WorkspaceSnapshot] = {}
     expected_token = "a" * 43
 
@@ -31,6 +31,10 @@ def test_save_and_restore_uses_browser_cookie(
 
     monkeypatch.setattr(workspaces, "save_workspace", save)
     monkeypatch.setattr(workspaces, "load_workspace", load)
+    return expected_token
+
+
+def test_save_and_restore_uses_browser_cookie(client: TestClient, workspace_storage: str) -> None:
     snapshot = {
         "applied_filters": {"city": "Austin", "state": "TX"},
         "draft_filters": {"city": "Honolulu", "bedrooms": 2},
@@ -43,7 +47,7 @@ def test_save_and_restore_uses_browser_cookie(
     assert write.status_code == 204
     assert "HttpOnly" in write.headers["set-cookie"]
     assert "SameSite=lax" in write.headers["set-cookie"]
-    assert client.cookies[workspaces.COOKIE_NAME] == expected_token
+    assert client.cookies[workspaces.COOKIE_NAME] == workspace_storage
 
     restored = client.get("/workspace")
     assert restored.headers["cache-control"] == "no-store"
@@ -97,3 +101,72 @@ def test_anonymous_likes_are_empty_without_a_workspace(client: TestClient) -> No
     assert response.status_code == 200
     assert response.json() == []
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_missing_location_preserves_saved_search_until_clarified(
+    client: TestClient,
+    test_model: TestModel,
+    monkeypatch: pytest.MonkeyPatch,
+    workspace_storage: str,
+) -> None:
+    previous = Listing(
+        id="austin-1", title="Austin apartment", description=None,
+        city="Austin", state="TX", monthly_rent=2000, bedrooms=1,
+    )
+    matching = Listing(
+        id="honolulu-2", title="Honolulu apartment", description=None,
+        city="Honolulu", state="HI", monthly_rent=2300, bedrooms=2, dogs_allowed=True,
+    )
+    searches: list[SearchFilters] = []
+
+    def find(filters: SearchFilters, page: int, page_size: PageSize) -> list[Listing]:
+        searches.append(filters)
+        return [previous] if filters.city == "Austin" else [matching]
+
+    monkeypatch.setattr(listings, "find_listings", find)
+    applied = client.post("/filters/apply", json={
+        "filters": {"city": "Austin", "state": "TX", "bedrooms": [1]},
+    }).json()
+    saved = {
+        "applied_filters": applied["filters"],
+        "listing_ids": [item["id"] for item in applied["listings"]],
+        "page": applied["page"],
+    }
+    assert client.put("/workspace", json=saved).status_code == 204
+    assert client.cookies[workspaces.COOKIE_NAME] == workspace_storage
+
+    test_model.custom_output_args = {
+        "message": "Downtown is a neighborhood.",
+        "changes": {"city": None, "state": None, "bedrooms": [2], "dogs_allowed": True},
+    }
+    draft_response = client.post("/search", json={
+        "message": "Find a two-bedroom in Downtown that allows dogs.",
+        "filters": saved["applied_filters"],
+    })
+    assert draft_response.status_code == 200
+    draft = draft_response.json()
+    assert draft["clarification_question"] == "Please provide the city and state for your rental search."
+    assert draft["search_performed"] is False
+    assert draft["listings"] == []
+    assert [filters.city for filters in searches] == ["Austin"]
+    restored = client.get("/workspace").json()
+    assert restored["applied_filters"] == saved["applied_filters"]
+    assert restored["listing_ids"] == ["austin-1"]
+
+    test_model.custom_output_args = {
+        "message": "I updated the location.",
+        "changes": {"city": "Honolulu", "state": "HI"},
+    }
+    completed = client.post("/search", json={
+        "message": "Honolulu, HI.",
+        "filters": restored["applied_filters"],
+        "draft_filters": draft["filters"],
+        "clarification_question": draft["clarification_question"],
+    })
+    assert completed.status_code == 200
+    result = completed.json()
+    assert result["clarification_question"] is None
+    assert result["search_performed"] is True
+    assert [row["id"] for row in result["listings"]] == ["honolulu-2"]
+    assert searches[-1] == SearchFilters(city="Honolulu", state="HI", bedrooms=[2], dogs_allowed=True)
+    assert [filters.city for filters in searches] == ["Austin", "Honolulu"]
