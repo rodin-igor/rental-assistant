@@ -66,6 +66,9 @@ We removed 20,000 listings from 21 city/state pairs after reaching Neon's
 storage limit. Searches in those areas return no listings from the current
 snapshot. [Excluded cities and counts](../README.md#data)
 
+- [Before cleanup, Neon reported that the project had reached its 1 GB storage limit.](proposal_assets/database_limit.png)
+- [After cleanup, Neon reported 98.4% of the project's monthly storage allowance in use.](proposal_assets/database_limit_2.png)
+
 The CSV has city and state fields. Version one uses those as the location
 filters. It accepts full US state names and postal abbreviations, such as
 Hawaii and HI, and converts known states to the dataset's two-letter codes.
@@ -181,6 +184,11 @@ grant used to remove likes. The grant file above also lists the column-level
 permissions used when saving workspace data and adding likes.
 
 ![Neon table-level permissions for rental_app_runtime](proposal_assets/db_role.png)
+
+Cloud Run exposes the restricted database connection from Secret Manager as
+`DATABASE_URL`.
+
+![Cloud Run secret references for DATABASE_URL, LLM_API_TOKEN, and LOGFIRE_TOKEN](proposal_assets/secrets_cloud_run.png)
 
 When `LOGFIRE_TOKEN` is available from Secret Manager, FastAPI sends agent traces
 to Logfire with prompt and response content excluded.
