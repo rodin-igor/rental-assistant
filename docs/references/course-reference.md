@@ -2,7 +2,7 @@
 
 The Module 11.0 `seminar-web` app brings the Module 9 seminar assistant into
 FastAPI. Use these notes alongside the workshop source and the rental app's
-[proposal](proposal.md).
+[proposal](../proposal.md).
 
 | Lesson | Local folder under `some-workshop-lessons/` |
 | --- | --- |
@@ -27,7 +27,7 @@ clarifications. Carry this separation forward when adding listing lookup.
 Build result cards from the retrieved rows and expose the source fields a
 renter can inspect. The workshop's output validator is also a reference if a
 future agent feature needs to constrain citations to retrieved records.
-[Rental agent](../app/agent.py) · [Search service](../app/service.py)
+[Rental agent](../../app/agent.py) · [Search service](../../app/service.py)
 
 The workshop uses `LLM_BASE_URL` and `LLM_API_KEY`. Rental Assistant's existing
 gateway variables are `LLM_API_GATEWAY` and `LLM_API_TOKEN`.
@@ -52,7 +52,7 @@ gateway variables are `LLM_API_GATEWAY` and `LLM_API_TOKEN`.
   Rental Assistant will use this pattern on the listing detail page.
   Generate embeddings from listing descriptions and amenities in advance,
   filter candidates to the selected listing's city and state in SQL, and
-  rank those candidates by cosine distance. [Project proposal](proposal.md#searchable-text)
+  rank those candidates by cosine distance. [Project proposal](../proposal.md#searchable-text)
 
 ## Run evaluations
 
@@ -69,12 +69,12 @@ proposal cases that still fit and add cases for a versioned set of at least
 whether clarification is required. Add an LLM judge rubric and compare its
 decisions with human judgments. Run the same cases before and after changing
 one factor. The results and screenshots or charts belong in
-`docs/EVALUATIONS.md`. [Final Project Requirements](12.0-Final-Project-Requirements.pdf)
+`docs/EVALUATIONS.md`. [Final Project Requirements](../12.0-Final-Project-Requirements.pdf)
 
 Keep these live runs separate from pytest. The workshop's `FunctionModel`
 tests illustrate how to exercise tool wiring using a simulated model.
 Rental Assistant already uses `TestModel` and
-`override_allow_model_requests(False)`. [Test setup](../tests/conftest.py)
+`override_allow_model_requests(False)`. [Test setup](../../tests/conftest.py)
 
 ## Trace agent calls with Logfire
 
