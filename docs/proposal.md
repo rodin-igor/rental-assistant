@@ -130,13 +130,24 @@ Users will review the model's interpretation through visible extracted filters. 
 
 If a request has no usable location, the app will pause the new search and ask for clarification. It will preserve earlier work and apply the new request only after the missing information is resolved.
 
+[Failure-case test](../tests/test_workspaces.py#L106)
+
+![A renter gives a maximum rent, and Rental Assistant asks for the city and state](evaluation_assets/test_location.png)
+
+*The app keeps the $1,000 budget in the draft and asks for the missing
+location.*
+
+
 ## Three acceptance criteria
 
 1. Given a small test dataset with known matching and nonmatching records, when the user asks for a 2-bedroom apartment in Honolulu, HI, at or below $2,500 per month that allows dogs, then the app shows those filters and returns exactly the qualifying records. Records above the budget or with unknown dog permission are not displayed.
+   [Matching listings test](../tests/test_search.py#L94)
 
 2. Given an active Honolulu search with 2 bedrooms and dogs allowed, when the user says ‘Lower my budget to $2,200,’ then only the budget changes and results update.
+   [Budget follow-up test](../tests/test_search.py#L56)
 
 3. Given a user asks for a 2-bedroom apartment in Downtown, then the app asks for the city and state and does not execute the incomplete search.
+   [Missing location test](../tests/test_workspaces.py#L106)
 
 ## Outside version one
 

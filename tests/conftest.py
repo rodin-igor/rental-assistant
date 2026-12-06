@@ -41,10 +41,15 @@ def test_model() -> TestModel:
 
 
 @pytest.fixture
-def client(test_model: TestModel, no_listing_matches: None) -> Iterator[TestClient]:
+def model_client(test_model: TestModel) -> Iterator[TestClient]:
     app.dependency_overrides[model_dependency] = lambda: test_model
     try:
         with TestClient(app) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(model_client: TestClient, no_listing_matches: None) -> TestClient:
+    return model_client
