@@ -1,8 +1,100 @@
-# Rental Assistant
+# Rental Assistant APP
 
-A FastAPI page that turns rental requests into editable search filters using a
-Pydantic AI agent. Chat includes the conversation history, applied filters, and
-any draft awaiting clarification.
+- **Task**: Help renters find apartments by turning plain-English requests into editable
+search filters.
+
+- **Users**: Renters looking for apartments that fit their location, budget, and other needs.
+
+- **Agent role**: Extract filter changes from messages, ask for clarification when needed, and
+flag requests unrelated to rentals.
+
+- **Tools**: The agent uses one structured output tool, `FilterInterpretation`,
+  to return proposed filter changes, a reply, and any clarification question.
+  FastAPI uses the validated filters to search Neon PostgreSQL.
+
+  Example output for “Find a two-bedroom in Honolulu, HI.”
+
+  ```json
+  {
+    "message": "I’ll look for two-bedroom apartments in Honolulu, HI.",
+    "changes": {
+      "city": "Honolulu",
+      "state": "HI",
+      "bedrooms": [2]
+    },
+    "relevant": true,
+    "clarification_question": null,
+    "filter_evidence": [{"field": "bedrooms", "phrase": "two-bedroom"}]
+  }
+  ```
+
+  An omitted field in `changes` keeps its current value. An explicit `null`
+  clears that filter. [Full output schema](app/agent.py#L136)
+
+- **Data the agent reads and writes**: The agent reads the renter's message, conversation history, current filters, and any pending draft. It returns a structured reply with proposed filter
+changes. FastAPI handles database reads and saves workspace data and likes.
+
+- **What users see**: Renters see the conversation, editable filters, and matching listings. They
+can open a listing to see its details and similar apartments, or save it to
+their Liked listings.
+
+- **Embeddings**: We turn listing descriptions and amenities into vectors and
+  store them in Neon. When a renter opens a listing, the app compares its
+  stored vector with listings in the same city and state to show similar
+  apartments.
+
+## Architecture
+
+### Main components
+
+This diagram shows how the main components connect and what runs on Cloud Run.
+
+```mermaid
+flowchart LR
+    Browser["Browser"] <-->|"Requests and results"| API
+    subgraph CloudRun["Google Cloud Run"]
+        API["FastAPI"] <-->|"Chat context and proposed filters"| Agent["Pydantic AI agent"]
+    end
+    Agent <-->|"Model request and reply"| LLM["LLM gateway"]
+    API <-->|"Listings and saved data"| DB["Neon PostgreSQL"]
+```
+
+### How a chat search works
+
+The renter sends a message from the browser to FastAPI. The Pydantic AI agent
+packages the message, conversation history, and current filters for the model.
+The agent structures the model's reply for FastAPI. The reply can propose
+filter changes, ask for clarification, or flag the message as unrelated to
+rentals.
+
+FastAPI applies and validates the proposed changes. When the search is ready,
+it queries Neon for matching listings and sends the results to the browser,
+which displays them as cards. If the search needs clarification, the browser
+shows a follow-up question.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant API as FastAPI on Cloud Run
+    participant A as Pydantic AI agent
+    participant L as Model via LLM gateway
+    participant D as Neon PostgreSQL
+    B->>API: Send rental message
+    API->>A: Pass message, history, and filters
+    A->>L: Ask for filter changes
+    L-->>A: Model reply
+    A-->>API: Structured reply
+    alt Search is ready
+        API->>D: Query with validated filters
+        D-->>API: Matching listings
+        API-->>B: Show filters and listing cards
+    else Clarification is needed
+        API-->>B: Show follow-up question
+    else Message is unrelated
+        API-->>B: Show reply
+    end
+```
+
 
 ## Run locally
 
@@ -16,16 +108,11 @@ If you do not already have a `.env`, copy `.env.example` to `.env` and fill in y
 course gateway token there. Keep an existing `.env` and its token intact.
 
 - `LLM_API_GATEWAY`: `https://128.171.10.83:9443/v1`
-- `LLM_API_TOKEN`: your course token, kept on the server only
+- `LLM_API_TOKEN`: your course token
 - `LLM_MODEL`: optional; defaults to `claude-haiku-5.5`
-- `LOGFIRE_TOKEN`: optional for app traces. On Cloud Run, inject it from Secret Manager.
+- `LOGFIRE_TOKEN`: optional for app traces
 - `DATABASE_URL`: Neon connection string for listing search and detail pages
 
-Existing process environment variables take precedence over `.env`. The gateway
-uses OpenAI-compatible Chat Completions for this model. Read the
-[gateway documentation](https://128.171.10.83:9443/llms.txt) for model availability
-and account access. The app does not use the Responses API or retry failed
-authentication/budget requests.
 
 ```sh
 uv run fastapi dev app/main.py
@@ -84,11 +171,10 @@ listing from the list.
 
 ## Data
 
-The app serves **79,548 historical listings**, each with a stored embedding.
+Initial dataset contain 100,000 listings. The app serves **79,548 listings**, each with a stored embedding.
 After Neon reported its 1 GB storage limit, we backed up the full database and
 removed 20,000 listings and their embeddings. Saved searches and likes were
-preserved. Neon reported the same allocated storage immediately after the
-deletion.
+preserved.
 
 These city/state pairs are outside the current catalog. Counts are the number
 of listings removed.
@@ -107,21 +193,24 @@ of listings removed.
 | TX | Arlington (622), Dallas (2,834), Houston (741), San Antonio (873) |
 | VA | Alexandria (889), Arlington (897), Henrico (283), Norfolk (614), Richmond (921) |
 
-## Known issues
+## Known limitations
 
-- New or refreshed listings require a manual import into Neon.
-- Embeddings are generated in a separate manual step after import. Similar
-  apartments requires a stored
-  embedding for the selected listing and for at least one other listing in the
-  same city and state. See [database setup](#set-up-the-database-schema) for
-  commands to generate missing embeddings.
+- **Listing freshness and coverage.** The app uses a historical dataset without
+  property photos or links. After reaching Neon's storage limit, we removed
+  20,000 listings across 21 city and state pairs. [Catalog coverage](#data)
+- **Location search.** Search uses city and state. Requests like “Downtown” or
+  “near campus” may need clarification because neighborhood and distance filters
+  are unavailable.
+- **Similar apartments.** Recommendations require stored embeddings for the
+  selected listing and at least one other listing in the same city and state.
+- **Chat availability.** The LLM gateway returned HTTP 429 during evaluation.
+  If chat is unavailable, renters can still apply filters manually.
+  [Evaluation results](docs/EVALUATIONS.md)
 
 ## Cloud Run database access
 
 Cloud Run reads `DATABASE_URL`. Set it to reference the Secret Manager secret
-containing the connection string for the `rental_app_runtime` Neon role. If you
-saved that connection string locally as `APP_DATABASE_URL`, copy its value into
-Secret Manager and use `DATABASE_URL` as the Cloud Run environment variable name.
+containing the connection string for the `rental_app_runtime` Neon role.
 
 The screenshot shows table-level grants. The [runtime grants](db/roles/rental_app_runtime.sql)
 also specify the column-level permissions for saving workspace data and likes.
@@ -168,10 +257,10 @@ requests.
 
 ## Local model evaluations
 
-Pydantic Evals runs the same 17 renter requests through `gpt-oss-120b` and
-`claude-haiku-5.5`. Python checks the exact filter changes, request relevance,
-and whether clarification was needed. A separate model, `gemini-3.5-flash`,
-uses a rubric to grade the renter-facing reply and any follow-up question.
+Pydantic Evals compares models on the same 17 rental requests. Python checks
+the exact filter changes, request relevance, and whether clarification was
+needed. A separate judge model grades the renter-facing reply and any
+follow-up question using a rubric.
 
 Set `LLM_JUDGE_MODEL` in your local `.env` with the course gateway settings.
 Set `LOGFIRE_TOKEN` to inspect the runs in Logfire. Choose a new output
@@ -181,45 +270,4 @@ directory each time.
 uv run --locked python -m evals.rental_filters --output-dir eval-results/my-comparison
 ```
 
-For human review, open `human-review.json` in the output directory. Read each
-request, reference, and reply. Apply the rubric at the top and fill in
-`human_pass` and `human_reason`. After grading, use `review-key.json` to compare
-your verdicts with the judge's.
-
-**Results.** The first comparison on December 5, 2026, began at 11:55 a.m.
-HST and returned **32 replies from 34 requests**. The judge passed 12/15
-baseline replies and 17/17 candidate replies. A separate retry recovered the
-two missing baseline replies, and both failed the judge's rubric, bringing
-the baseline to **12/17** across the original run and retry. The human reviewer
-and judge agreed on all 10 replies sampled from the original comparison.
-
-The next three full baseline attempts had 2, 7, and 3 HTTP 429 errors. We
-used the first comparison and the two-case retry for the reported results.
-
-[Original reports, retry, and human review](eval-results/comparison-01/) ·
-[Later run reports](eval-results/comparison-02/) ·
-[Write-up and chart](docs/EVALUATIONS.md)
-
-## Browser walkthrough
-
-1. In Filters, set Honolulu, HI, both bedroom handles to 2, a $2,500 budget, and dogs
-   allowed. Type an unsent chat message and click **Apply filters**. The message
-   clears, the filters are applied, and no model request is needed.
-2. Edit the budget to $2,300 and bedrooms to 9 without applying. Send "Lower my
-   budget to $2,200." The returned filters should use $2,200 and keep 2 bedrooms.
-3. Clear city and state, set 3 bedrooms, and Apply. The app asks for
-   city/state while preserving the prior complete state. Edit bedrooms to 9 but
-   do not apply; send "Honolulu, HI." The completed draft should keep 3 bedrooms.
-4. Send a request that references an earlier message, such as "Use the budget I
-   originally mentioned." Review the extracted values; this exercises live model
-   interpretation of the supplied history.
-5. Send an unrelated question. Existing filters and any pending clarification
-   should stay unchanged.
-6. While a response is pending, verify Send, Apply, the message, and filter inputs
-   are disabled. Use the browser's offline mode for a subsequent submission and
-   confirm an error leaves the edits and message intact.
-7. Apply a complete search, click a matching listing, and check its detail page.
-
-The implementation was also exercised in a real headless Chromium browser against
-a local deterministic TestModel server for input priority, clarification, failure
-preservation, busy controls, and rendering message content as literal text.
+[Results from the baseline and candidate evaluation](docs/EVALUATIONS.md)
