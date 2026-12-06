@@ -131,22 +131,21 @@ def set_liked_listing(token: str | None, listing_id: str, liked: bool) -> str | 
     if not liked and _token_hash(token) is None:
         return None
     with _connection() as connection:
-        if liked:
-            listing = connection.execute(
-                "SELECT id FROM public.listings WHERE id = %s FOR KEY SHARE", (listing_id,)
-            ).fetchone()
-            if listing is None:
-                raise ListingNotFoundError
         workspace_id, token = _workspace_for_update(connection, token, create=liked)
         if workspace_id is None:
             return None
         if liked:
-            connection.execute(
-                """INSERT INTO public.liked_listings (workspace_id, listing_id)
-                   VALUES (%s, %s)
-                   ON CONFLICT (workspace_id, listing_id) DO NOTHING""",
-                (workspace_id, listing_id),
-            )
+            try:
+                connection.execute(
+                    """INSERT INTO public.liked_listings (workspace_id, listing_id)
+                       VALUES (%s, %s)
+                       ON CONFLICT (workspace_id, listing_id) DO NOTHING""",
+                    (workspace_id, listing_id),
+                )
+            except psycopg.errors.ForeignKeyViolation as error:
+                if error.diag.constraint_name == "liked_listings_listing_id_fkey":
+                    raise ListingNotFoundError from None
+                raise
         else:
             connection.execute(
                 "DELETE FROM public.liked_listings WHERE workspace_id = %s AND listing_id = %s",

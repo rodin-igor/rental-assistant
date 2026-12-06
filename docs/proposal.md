@@ -135,7 +135,7 @@ Users will review the model's interpretation through visible extracted filters. 
 
 If a request has no usable location, the app will pause the new search and ask for clarification. It will preserve earlier work and apply the new request only after the missing information is resolved.
 
-[Failure-case test](../tests/test_workspaces.py#L106)
+[Failure-case test](../tests/test_workspaces.py#L136)
 
 ![A renter gives a maximum rent, and Rental Assistant asks for the city and state](evaluation_assets/test_location.png)
 
@@ -152,7 +152,7 @@ location.*
    [Budget follow-up test](../tests/test_search.py#L56)
 
 3. Given a user asks for a 2-bedroom apartment in Downtown, then the app asks for the city and state and does not execute the incomplete search.
-   [Missing location test](../tests/test_workspaces.py#L106)
+   [Missing location test](../tests/test_workspaces.py#L136)
 
 ## Outside version one
 
@@ -166,7 +166,21 @@ location.*
 
 ## Deployment
 
-The Dockerfile supports the legacy Docker builder used by the Cloud Build trigger. A build stage uses the project's Python version and pinned `uv` to install runtime dependencies from `uv.lock`. The runtime image copies the resulting virtual environment and the application code. FastAPI listens on `0.0.0.0` using `PORT`, which defaults to `8080`. The container receives the LLM gateway and token through its runtime environment. The Neon integration will also read `DATABASE_URL` from the runtime environment.
+The Dockerfile supports the legacy Docker builder used by the Cloud Build trigger. A build stage uses the project's Python version and pinned `uv` to install runtime dependencies from `uv.lock`. The runtime image copies the resulting virtual environment and the application code. FastAPI listens on `0.0.0.0` using `PORT`, which defaults to `8080`. The container receives the LLM gateway and token through its runtime environment.
+
+Cloud Run uses `DATABASE_URL` from Secret Manager to connect to Neon as
+`rental_app_runtime`. This role can read listings and embeddings, read and save
+workspace data, and add or remove likes. PostgreSQL requires `UPDATE` on one
+workspace column to lock the row while saving, so the role has that privilege
+on `workspaces.created_at`. Migrations and catalog imports use a separate
+database owner connection. The [runtime grants](../db/roles/rental_app_runtime.sql)
+specify the tables and write privileges.
+
+The screenshot shows the role's table-level `SELECT` grants and the `DELETE`
+grant used to remove likes. The grant file above also lists the column-level
+permissions used when saving workspace data and adding likes.
+
+![Neon table-level permissions for rental_app_runtime](proposal_assets/db_role.png)
 
 When `LOGFIRE_TOKEN` is available from Secret Manager, FastAPI sends agent traces
 to Logfire with prompt and response content excluded.
