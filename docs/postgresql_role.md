@@ -1,16 +1,15 @@
-# PostgreSQL role `rental_app_runtime`
+# PostgreSQL role
 
-Cloud Run uses this role to access Neon. Create the role with `LOGIN` and grant
-it `CONNECT` before running [the SQL grants](../db/roles/rental_app_runtime.sql)
-as the database owner.
+Cloud Run connects to the Neon PostgreSQL database using the dedicated role
+`rental_app_runtime`. After the role was created,
+[`rental_app_runtime.sql`](../db/roles/rental_app_runtime.sql) granted it
+access to the `public` schema and the following table permissions.
 
-The role can read all columns in these `public` tables.
-
-| Table | Allowed writes |
-| --- | --- |
-| `listings` | None |
-| `listing_embeddings` | None |
-| `workspaces` | Insert `token_hash`. Update `created_at` to allow row locking with `SELECT FOR UPDATE`. |
-| `saved_searches` | Insert `workspace_id`, `original_prompt`, `filters`, `conversation`. |
-| `saved_search_results` | Insert `search_id`, `listing_id`, `position`. |
-| `liked_listings` | Insert `workspace_id`, `listing_id`. Delete likes. |
+| Table | Read | Insert columns | Other permissions |
+| --- | --- | --- | --- |
+| `listings` | All columns | None | None |
+| `listing_embeddings` | All columns | None | None |
+| `workspaces` | All columns | `token_hash` | Update `created_at` for row locking |
+| `saved_searches` | All columns | `workspace_id`, `original_prompt`, `filters`, `conversation` | None |
+| `saved_search_results` | All columns | `search_id`, `listing_id`, `position` | None |
+| `liked_listings` | All columns | `workspace_id`, `listing_id` | Delete likes |
